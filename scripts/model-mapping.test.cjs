@@ -85,7 +85,10 @@ const old = Module._load;
 Module._load = function (id, ...args) {
   return id === "vscode" ? vscode : old.call(this, id, ...args);
 };
-const { initializeModelMappings } = require("../out/commands/modelMapping");
+const {
+  initializeModelMappings,
+  editModelMapping,
+} = require("../out/commands/modelMapping");
 const { setFallbackModel } = require("../out/commands/fallback");
 Module._load = old;
 const gw = {
@@ -158,17 +161,20 @@ test("concurrent settings change is preserved", async () => {
   assert.equal(writes.length, 0);
   assert.deepEqual(aliases, { concurrent: "balanced" });
 });
-test("fallback command dispatches AI option without writing fallbackModel", async () => {
+test("fallback picker contains only no fallback and available models", async () => {
   reset();
   const pick = vscode.window.showQuickPick;
-  vscode.window.showQuickPick = async (items, o) =>
-    o.title === "Fallback model for unknown model names"
-      ? items.find((i) => i.action === "initializeMappings")
-      : pick(items, o);
+  vscode.window.showQuickPick = async (items) => {
+    assert.deepEqual(
+      items.map((item) => item.id),
+      ["", "balanced", "box--remote-model", "fast"],
+    );
+    return undefined;
+  };
   try {
     await setFallbackModel(gw);
-    assert.equal(writes.length, 1);
-    assert.equal(writes[0][0], "modelMappings");
+    assert.equal(writes.length, 0);
+    assert.equal(prompts.length, 0);
   } finally {
     vscode.window.showQuickPick = pick;
   }
@@ -248,34 +254,25 @@ test("review displays and saves an empty suggestion without inventing a target",
   assert.equal(writes[0][1]["claude-haiku-5.5"], "");
 });
 
-test("fallback reopening lists saved and default mappings and edits without AI", async () => {
+test("fallback picker preserves existing mappings", async () => {
   reset();
   aliases = { custom: "balanced", "claude-haiku-5.5": "fast" };
   const pick = vscode.window.showQuickPick;
-  vscode.window.showQuickPick = async (items, options) => {
-    if (options.title === "Fallback model for unknown model names") {
-      assert.ok(
-        items.some(
-          (i) => i.action === "editMapping" && i.id === "claude-sonnet-5",
-        ),
-      );
-      assert.ok(
-        items.some((i) => i.action === "editMapping" && i.id === "custom"),
-      );
-      const row = items.find(
-        (i) => i.action === "editMapping" && i.id === "claude-haiku-5.5",
-      );
-      assert.ok(row.description.includes("fast"));
-      return row;
-    }
-    return items.find((i) => i.id === "balanced");
+  vscode.window.showQuickPick = async (items) => {
+    assert.ok(
+      !items.some(
+        (item) => item.id === "custom" || item.id === "claude-haiku-5.5",
+      ),
+    );
+    return items.find((item) => item.id === "balanced");
   };
   try {
     await setFallbackModel(gw);
-    assert.equal(writes.length, 1);
-    assert.equal(writes[0][0], "modelMappings");
-    assert.equal(writes[0][1]["claude-haiku-5.5"], "balanced");
-    assert.equal(writes[0][1].custom, "balanced");
+    assert.deepEqual(writes, [["fallbackModel", "balanced", 1]]);
+    assert.deepEqual(aliases, {
+      custom: "balanced",
+      "claude-haiku-5.5": "fast",
+    });
     assert.equal(prompts.length, 0);
   } finally {
     vscode.window.showQuickPick = pick;
@@ -287,16 +284,10 @@ for (const cancelled of [true, false]) {
     aliases = { "claude-haiku-5.5": "fast", custom: "balanced" };
     workspace = true;
     const pick = vscode.window.showQuickPick;
-    vscode.window.showQuickPick = async (items, options) =>
-      options.title === "Fallback model for unknown model names"
-        ? items.find(
-            (i) => i.action === "editMapping" && i.id === "claude-haiku-5.5",
-          )
-        : cancelled
-          ? undefined
-          : items.find((i) => i.id === "");
+    vscode.window.showQuickPick = async (items) =>
+      cancelled ? undefined : items.find((i) => i.id === "");
     try {
-      await setFallbackModel(gw);
+      await editModelMapping(gw, "claude-haiku-5.5");
       if (cancelled) {
         assert.equal(writes.length, 0);
       } else {
@@ -312,17 +303,13 @@ for (const cancelled of [true, false]) {
 test("manual mapping lists and saves remote targets", async () => {
   reset();
   const pick = vscode.window.showQuickPick;
-  vscode.window.showQuickPick = async (items, options) => {
-    if (options.title === "Fallback model for unknown model names")
-      return items.find(
-        (i) => i.action === "editMapping" && i.id === "claude-haiku-5.5",
-      );
+  vscode.window.showQuickPick = async (items) => {
     const remote = items.find((i) => i.id === "box--remote-model");
     assert.ok(remote, "remote model should be offered as a mapping target");
     return remote;
   };
   try {
-    await setFallbackModel(gw);
+    await editModelMapping(gw, "claude-haiku-5.5");
     assert.deepEqual(writes, [
       [
         "modelMappings",
@@ -339,14 +326,12 @@ test("empty catalog still lets users clear a stale mapping", async () => {
   reset();
   aliases = { "claude-haiku-5.5": "removed" };
   const pick = vscode.window.showQuickPick;
-  vscode.window.showQuickPick = async (items, options) =>
-    options.title === "Fallback model for unknown model names"
-      ? items.find(
-          (i) => i.action === "editMapping" && i.id === "claude-haiku-5.5",
-        )
-      : items.find((i) => i.id === "");
+  vscode.window.showQuickPick = async (items) => items.find((i) => i.id === "");
   try {
-    await setFallbackModel({ ...gw, nativeModels: () => [] });
+    await editModelMapping(
+      { ...gw, nativeModels: () => [] },
+      "claude-haiku-5.5",
+    );
     assert.equal(writes[0][1]["claude-haiku-5.5"], "");
   } finally {
     vscode.window.showQuickPick = pick;
@@ -365,11 +350,7 @@ for (const scenario of [
     const pick = vscode.window.showQuickPick;
     const update = config.update;
     let removed = false;
-    vscode.window.showQuickPick = async (items, options) => {
-      if (options.title === "Fallback model for unknown model names")
-        return items.find(
-          (i) => i.action === "editMapping" && i.id === "claude-haiku-5.5",
-        );
+    vscode.window.showQuickPick = async (items) => {
       if (scenario === "concurrent") aliases = { concurrent: "fast" };
       if (scenario === "unavailable") removed = true;
       return items.find(
@@ -381,10 +362,10 @@ for (const scenario of [
         throw new Error("failed");
       };
     try {
-      await setFallbackModel({
-        ...gw,
-        nativeModels: () => (removed ? [] : catalog),
-      });
+      await editModelMapping(
+        { ...gw, nativeModels: () => (removed ? [] : catalog) },
+        "claude-haiku-5.5",
+      );
       assert.equal(writes.length, 0);
       assert.equal(notices.length, 0);
       assert.equal(errors.length, scenario === "unchanged" ? 0 : 1);
