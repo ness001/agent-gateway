@@ -112,7 +112,7 @@ All commands are under **Agent Gateway** in the Command Palette.
 | Status                       | Shows state, models, remotes, errors and copyable API URLs, with quick actions.  |
 | Restart Gateway              | Restarts the local gateway.                                                      |
 | Change Port                  | Moves the gateway to another port and offers to update your agents.              |
-| Set Fallback Model           | Manages model mappings, AI suggestions and an optional local or remote fallback. |
+| Set Fallback Model           | Selects an optional local or remote fallback model.                               |
 | Configure Coding Agents      | Sets up, updates or removes the gateway in your agents.                          |
 | Set Web Search Engine        | Chooses the web search engine and its API key.                                   |
 | Share Gateway via Dev Tunnel | Shares your gateway with another machine and manages the gateway API key.        |
@@ -176,7 +176,7 @@ Search queries, results and page text are never logged.
 | `agentGateway.webSearch.provider`              | `none`              | Web search engine (managed by **Set Web Search Engine**).                     |
 | `agentGateway.webSearch.maxSearchesPerRequest` | `5`                 | Most searches per request (1-20).                                             |
 | `agentGateway.webSearch.model`                 | `""`                | Model for Gemini CLI search requests when its model is unknown.               |
-| `agentGateway.modelMappings`                   | Two empty mappings¹ | Map requested names to local or remote models through **Set Fallback Model**. |
+| `agentGateway.modelMappings`                   | Two empty mappings¹ | Map requested names to local or remote models in VS Code settings.           |
 | `agentGateway.fallbackModel`                   | `""`                | Model for unknown model names (managed by **Set Fallback Model**).            |
 
 ¹ The default mapping keys are `claude-haiku-5.5` and `claude-sonnet-5`, both
@@ -187,33 +187,13 @@ empty. They do not force a replacement model.
 **Model selection** chooses the model your agent requests. **Model mappings**
 route a requested name to another model through `agentGateway.modelMappings`.
 
-Choose your main model in **Configure Coding Agents**. For sub-agents and
-background tasks that request a different model name, use **Set Fallback Model**
-to manage routing in the gateway—no manual agent configuration is needed for
-these mappings.
-
-- **Map a specific name:** choose a **Mapping** entry and select its target.
-- **Get suggestions:** choose **Initialize model mappings with AI…**, review
-  the suggestions and save only the mappings you want.
-- **Handle unknown names:** select a local or remote fallback model, or
-  **No fallback** to disable it. No fallback is selected automatically.
+Choose your main model in **Configure Coding Agents**. To map a specific
+requested model name, edit `agentGateway.modelMappings` in VS Code settings.
+To handle unknown names, run **Set Fallback Model** and select a local or remote
+model, or **No fallback** to disable it. No fallback is selected automatically.
 
 Existing-model errors do not trigger fallback. Gemini unknown names use model mappings,
 not the general fallback rule. See [model routing details](docs/reference.md#unknown-models-and-aliases).
-
-### AI-assisted model mappings
-
-Choose **Set Fallback Model** > **Initialize model mappings with AI…**. Enter the
-requested model names, choose an advisor model, then review and select suggestions
-to save. Existing mappings stay unchanged unless you select replacements.
-Canceling saves nothing; saved mappings apply without restarting the gateway.
-
-The advisor receives model names and metadata—not files or conversations—and
-uses Copilot quota. Suggestions can target compatible local or remote models;
-they are recommendations, not benchmark rankings.
-
-See [mapping details](docs/reference.md#unknown-models-and-aliases) for defaults,
-matching rules and configuration precedence.
 
 ## Server tools
 
