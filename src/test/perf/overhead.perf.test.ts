@@ -278,7 +278,7 @@ function send(path: string, body: Buffer, stream: boolean) {
             tail = lines.pop() ?? "";
             for (const line of lines) {
               const dataLine = line.startsWith("data: ") ? line.slice(6).trim() : null;
-              if (!dataLine || dataLine === "[DONE]") continue;
+              if (!dataLine || dataLine === "[DONE]") {continue;}
               let text: string | undefined;
               try {
                 const ev = JSON.parse(dataLine) as Record<string, unknown>;
@@ -314,7 +314,7 @@ function send(path: string, body: Buffer, stream: boolean) {
               } catch {
                 // not JSON
               }
-              if (!text) continue;
+              if (!text) {continue;}
               for (const m of text.matchAll(/k(\d+)z/g)) {
                 const i = Number(m[1]);
                 if (i >= seen) {
