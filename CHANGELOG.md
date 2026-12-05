@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.1](https://github.com/ness001/agent-gateway/compare/v0.22.0...v0.22.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **ci:** rerun failed CI jobs once before merging a release PR ([#73](https://github.com/ness001/agent-gateway/issues/73)) ([702fd4f](https://github.com/ness001/agent-gateway/commit/702fd4f81fca0d6aa79a8bff5194871aa98f3222))
+
 ## [0.22.0](https://github.com/ness001/agent-gateway/compare/agent-gateway-v0.20.1...agent-gateway-v0.22.0) (2026-12-05)
 
 
