@@ -48,7 +48,27 @@ ci_passed() {
   return 1
 }
 
+# This repository requires approval for first-time contributors, and GitHub
+# applies it to github-actions[bot]. Approve this bot release PR runs so the
+# required checks report, then wait until branch protection allows the merge.
+approve_and_wait() {
+  local sha=$1 ids state
+  ids="$(gh run list --repo "$repo" --commit "$sha" --json databaseId,conclusion     -q ".[] | select(.conclusion == \"action_required\") | .databaseId")"
+  for id in $ids; do
+    gh api -X POST "repos/$repo/actions/runs/$id/approve" >/dev/null
+    echo "Approved waiting run $id"
+  done
+  for _ in $(seq 1 60); do
+    state="$(gh pr view "$number" --repo "$repo" --json mergeStateStatus -q .mergeStateStatus)"
+    [ "$state" = CLEAN ] && return 0
+    sleep 20
+  done
+  echo "::error::Release PR #$number is still $state"
+  return 1
+}
+
 ci_passed "$head" "$branch"
+approve_and_wait "$head"
 
 # A newer push replaced the PR head; the newer Release Please run handles it.
 if [ "$(gh pr view "$number" --repo "$repo" --json headRefOid -q .headRefOid)" != "$head" ]; then
