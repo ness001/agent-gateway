@@ -101,13 +101,13 @@ as the `agent-gateway-vsix` artifact.
 For the complete release workflow, use the repository-local
 [Agent Gateway release skill](.agents/skills/agent-gateway-release/SKILL.md).
 
-To release:
+Releases are automatic:
 
 1. Merge pull requests to `main` with Conventional Commit titles (`feat:`, `fix:`).
-2. Release Please keeps a release PR open that updates `package.json` and
-   `CHANGELOG.md`. Merge it when you want to publish.
-3. After CI passes on `main`, `tag-version.yml` creates the `v<version>` tag and
-   starts the release workflow.
+2. Release Please opens a release PR that updates `package.json` and `CHANGELOG.md`.
+3. `scripts/release-auto-merge.sh` runs CI on that PR, merges it when CI passes,
+   runs CI on `main` and starts `tag-version.yml`, which tags `v<version>` and
+   starts the release workflow. No manual step is needed.
 
 [`.github/workflows/release.yml`](.github/workflows/release.yml) does not rerun
 the tests. It stops unless CI passed on the tagged commit, checks the tag

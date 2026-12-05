@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Hands-off release for the Release Please PR. Events made with GITHUB_TOKEN
+# do not start workflows, so each follow-up workflow is dispatched here.
+set -euo pipefail
+repo="$GITHUB_REPOSITORY"
+number="$(jq -r .number <<<"$PR")"
+branch="$(jq -r .headBranchName <<<"$PR")"
+head="$(gh pr view "$number" --repo "$repo" --json headRefOid -q .headRefOid)"
+
+# The release PR may change only the version, changelog and manifest.
+extra="$(gh pr view "$number" --repo "$repo" --json files \
+  -q '[.files[].path] - ["package.json","CHANGELOG.md",".release-please-manifest.json"] | join(",")')"
+if [ -n "$extra" ]; then
+  echo "::error::Release PR #$number changes unexpected files: $extra"
+  exit 1
+fi
+
+# Waits for a successful CI run on <sha>; dispatches one on <ref> if none passed yet.
+ci_passed() {
+  local sha=$1 ref=$2 since result
+  result="$(gh run list --repo "$repo" --workflow ci.yml --commit "$sha" \
+    --json conclusion -q '[.[] | select(.conclusion == "success")] | length')"
+  [ "$result" -gt 0 ] && return 0
+  since="$(date -u +%FT%TZ)"
+  gh workflow run ci.yml --repo "$repo" --ref "$ref"
+  for _ in $(seq 1 120); do
+    sleep 20
+    result="$(gh run list --repo "$repo" --workflow ci.yml --commit "$sha" \
+      --json createdAt,status,conclusion \
+      -q "[.[] | select(.createdAt >= \"$since\" and .status == \"completed\")][0].conclusion")"
+    case "$result" in
+      success) return 0 ;;
+      "") ;;
+      *) echo "::error::CI $result on $sha"; return 1 ;;
+    esac
+  done
+  echo "::error::CI on $sha did not finish in time"
+  return 1
+}
+
+ci_passed "$head" "$branch"
+
+# A newer push replaced the PR head; the newer Release Please run handles it.
+if [ "$(gh pr view "$number" --repo "$repo" --json headRefOid -q .headRefOid)" != "$head" ]; then
+  echo "Release PR #$number changed during CI; leaving it to the newer run."
+  exit 0
+fi
+gh pr merge "$number" --repo "$repo" --squash --match-head-commit "$head"
+merged="$(gh pr view "$number" --repo "$repo" --json mergeCommit -q .mergeCommit.oid)"
+echo "Merged release PR #$number as $merged"
+
+ci_passed "$merged" main
+gh workflow run tag-version.yml --repo "$repo" --ref main
+echo "Dispatched tag-version for $merged"
