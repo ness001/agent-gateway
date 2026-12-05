@@ -16,7 +16,7 @@ export const antigravityAdapter: ClientAdapter = {
   label: "Antigravity CLI",
   discovery: "session",
   caveat:
-    "API-key mode applies only to the launched CLI session. Account-authenticated Remote Control is unavailable in this mode.",
+    "API-key mode for the launched session only; Remote Control is unavailable.",
   detectPaths(home, platform) {
     return [agyDir(home, platform)];
   },
@@ -27,7 +27,7 @@ export const antigravityAdapter: ClientAdapter = {
     return {
       changes: [],
       summary: [
-        "No persistent Antigravity settings are changed. Use Agent Gateway: Launch Antigravity CLI to verify and run a temporary gateway session.",
+        "Saved settings are not changed. Use the launch button on this row to verify and run a session.",
       ],
     };
   },
@@ -35,7 +35,7 @@ export const antigravityAdapter: ClientAdapter = {
     return {
       changes: [],
       summary: [
-        "The session launcher changes no saved Antigravity settings; there is nothing to remove.",
+        "Saved Antigravity settings were not changed; nothing to remove.",
       ],
     };
   },

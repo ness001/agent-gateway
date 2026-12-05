@@ -29,12 +29,6 @@ export const ANTIGRAVITY_BUILTIN_MODELS = [
   "gemini-2.5-pro",
 ] as const;
 
-export interface AntigravityModelChoice {
-  id: string;
-  target: string;
-  viaFallback: boolean;
-}
-
 export interface AntigravityLaunchOptions {
   executable: string;
   modelId: string;
@@ -197,28 +191,6 @@ export async function verifyAntigravity(
   }
 }
 
-export function antigravityModelChoices(
-  models: CatalogEntry[],
-  aliases: Record<string, unknown>,
-  fallbackModel?: string,
-): AntigravityModelChoice[] {
-  const targets = builtInGeminiAliasTargets(models, {
-    userAliases: aliases,
-    fallbackModel,
-  });
-  return ANTIGRAVITY_BUILTIN_MODELS.flatMap((id) => {
-    const resolved = targets[id];
-    if (!resolved || resolved.fallback) {
-      return [];
-    }
-    const target = models.find((model) => model.id === resolved.target);
-    if (!target || target.supportsToolCalling === false) {
-      return [];
-    }
-    return [{ id, target: resolved.target, viaFallback: resolved.fallback }];
-  });
-}
-
 export async function launchAntigravity(
   context: vscode.ExtensionContext,
   gateway: Pick<Gateway, "port" | "nativeModels">,
@@ -264,7 +236,7 @@ export async function launchAntigravity(
   });
   if (choices.length === 0) {
     void vscode.window.showErrorMessage(
-      "No Antigravity Gemini model names resolve to an available Gemini model or explicit model mapping. Add a Gemini-capable gateway model or map a supported Gemini name first.",
+      "No Antigravity Gemini name resolves to a Gemini model or model mapping.",
     );
     return;
   }
@@ -275,24 +247,23 @@ export async function launchAntigravity(
   );
   if (!executable) {
     void vscode.window.showErrorMessage(
-      "Antigravity CLI (agy) was not found. Install it or add it to PATH, then retry.",
+      "Antigravity CLI (agy) not found on PATH.",
     );
     return;
   }
   const selected = await vscode.window.showQuickPick(choices, {
-    title: "Launch Antigravity CLI through Agent Gateway",
-    placeHolder:
-      "Choose a built-in Antigravity model name and inspect its gateway route.",
+    title: "Launch Antigravity CLI",
+    placeHolder: "Choose an Antigravity model name",
     ignoreFocusOut: true,
   });
   if (!selected) {
     return;
   }
   const warning = selected.fallback
-    ? `This name routes through fallback model ${selected.target}. The gateway model may not have native Gemini semantics.`
-    : `This name routes through gateway model ${selected.target}. The gateway uses Copilot models, so Gemini compatibility is not guaranteed.`;
+    ? `Routes through fallback model ${selected.target}; Gemini behavior may differ.`
+    : `Routes through Copilot model ${selected.target}; Gemini compatibility is not guaranteed.`;
   const confirmation = await vscode.window.showWarningMessage(
-    `Send one short verification request for ${selected.id} → ${selected.target}? It uses one gateway model request. ${warning} The key is not written to a file or shell command; local process inspection can see the running agy environment.`,
+    `Verify ${selected.id} → ${selected.target} with one request? ${warning} Local process tools can see the key.`,
 
     { modal: true },
     "Verify and launch",
@@ -307,7 +278,7 @@ export async function launchAntigravity(
     : await vscode.window.showInputBox({
         title: "Antigravity CLI gateway key",
         prompt:
-          "Enter the gateway key. Leave blank only if the gateway has no key configured. This value is used for this launch only.",
+          "Gateway key for this launch only. Leave blank if the gateway has no key.",
         password: true,
         ignoreFocusOut: true,
       });
@@ -334,7 +305,7 @@ export async function launchAntigravity(
   );
   if (!verified) {
     void vscode.window.showErrorMessage(
-      "Antigravity's Gemini request did not receive the expected verification response. Check the key, Gemini-compatible model route, and gateway logs; CLI output was suppressed to protect prompts and credentials.",
+      "Antigravity verification failed; check the key, model route and gateway logs.",
     );
     return;
   }
@@ -350,6 +321,6 @@ export async function launchAntigravity(
   );
   terminal.show();
   void vscode.window.showInformationMessage(
-    `Antigravity verified with ${selected.id} and launched. No saved Antigravity settings or parent shell environment were changed.`,
+    `Antigravity launched with ${selected.id}. Saved settings were not changed.`,
   );
 }

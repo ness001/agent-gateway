@@ -71,18 +71,18 @@ home directory. Existing process variables, a nearer project `.env`, workspace
 settings or `--model` can take precedence. Restart Gemini CLI after configuring.
 This adapter has focused configuration tests but is not yet verified live.
 
-| Agent            | File                                                                                                                            | Models             |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| Codex            | `~/.codex/config.toml`                                                                                                          | discovered         |
-| Claude Code      | `~/.claude/settings.json`                                                                                                       | discovered         |
-| Oh My Pi (omp)   | `~/.omp/agent/models.yml`, `config.yml` (`.yaml` when that is the only file)                                                    | discovered         |
-| Pi               | `~/.pi/agent/models.json`, `settings.json`                                                                                      | written list       |
-| Hermes Agent     | `%LOCALAPPDATA%\hermes\config.yaml` on Windows, else `~/.hermes/config.yaml` (`HERMES_HOME` wins)                               | discovered         |
-| OpenClaw         | `~/.openclaw/openclaw.json`                                                                                                     | written list       |
-| Kilo Code        | `~/.config/kilo/kilo.jsonc` (or `kilo.json` when that is the only file)                                                         | written list       |
-| Cline (CLI)      | `~/.cline/data/settings/providers.json`                                                                                         | default model only |
-| DeepSeek Harness | `~/.dsh/cordis.patch.yml` (`DSH_HOME` wins), applies to every dsh profile                                                       | written list       |
-| Antigravity CLI  | `~/.gemini/antigravity-cli/settings.json` (`modelProvider` only; `GOOGLE_GEMINI_BASE_URL` and `GEMINI_API_KEY` are set by hand) | Gemini names only  |
+| Agent            | File                                                                                              | Models             |
+| ---------------- | ------------------------------------------------------------------------------------------------- | ------------------ |
+| Codex            | `~/.codex/config.toml`                                                                            | discovered         |
+| Claude Code      | `~/.claude/settings.json`                                                                         | discovered         |
+| Oh My Pi (omp)   | `~/.omp/agent/models.yml`, `config.yml` (`.yaml` when that is the only file)                      | discovered         |
+| Pi               | `~/.pi/agent/models.json`, `settings.json`                                                        | written list       |
+| Hermes Agent     | `%LOCALAPPDATA%\hermes\config.yaml` on Windows, else `~/.hermes/config.yaml` (`HERMES_HOME` wins) | discovered         |
+| OpenClaw         | `~/.openclaw/openclaw.json`                                                                       | written list       |
+| Kilo Code        | `~/.config/kilo/kilo.jsonc` (or `kilo.json` when that is the only file)                           | written list       |
+| Cline (CLI)      | `~/.cline/data/settings/providers.json`                                                           | default model only |
+| DeepSeek Harness | `~/.dsh/cordis.patch.yml` (`DSH_HOME` wins), applies to every dsh profile                         | written list       |
+| Antigravity CLI  | None; the session launcher changes no saved files                                                 | Gemini names only  |
 
 OpenClaw support was checked against OpenClaw's public documentation and
 source, not a live install.

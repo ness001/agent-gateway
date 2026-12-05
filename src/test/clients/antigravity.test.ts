@@ -42,7 +42,7 @@ suite("antigravity adapter", () => {
       [SETTINGS]: before,
     });
     assert.deepEqual(plan.changes, []);
-    assert.match(plan.summary[0], /Launch Antigravity CLI/);
+    assert.match(plan.summary[0], /launch button/);
     assert.doesNotMatch(
       JSON.stringify(plan),
       /sensitive-key|local-gateway-client/,

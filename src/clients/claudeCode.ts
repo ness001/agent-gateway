@@ -198,9 +198,7 @@ export const claudeCodeAdapter: ClientAdapter = {
     if (capacity !== undefined) {
       record(CONTEXT_KEY);
       text = setValue(text, ["env", CONTEXT_KEY], String(capacity));
-      summary.push(
-        `Set ${CONTEXT_KEY}=${capacity} from the selected model's advertised context window.`,
-      );
+      summary.push(`Set ${CONTEXT_KEY}=${capacity} from model metadata.`);
     } else {
       if (Object.hasOwn(previous, CONTEXT_KEY)) {
         text = setValue(
@@ -210,7 +208,7 @@ export const claudeCodeAdapter: ClientAdapter = {
         );
       }
       summary.push(
-        "Context window unavailable; no capacity is guessed and any gateway context override is restored.",
+        "Context window unavailable; gateway context override restored.",
       );
     }
     for (const [id, model] of roleChoices(input, Object.keys(ROLE_KEYS))) {
@@ -297,7 +295,7 @@ export const claudeCodeAdapter: ClientAdapter = {
       summary: [
         previous
           ? `Restored previous Claude Code env values in ${file}.`
-          : `Removed gateway env keys from ${file}; no previous values were recorded, so they are left unset.`,
+          : `Removed gateway env keys from ${file}; no previous values were recorded.`,
       ],
     };
   },

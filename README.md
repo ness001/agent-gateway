@@ -56,7 +56,8 @@ configuration, manual steps and live-testing limitations.
    check that it says **Ready**.
 4. Run **Agent Gateway: Configure Coding Agents**, pick your agents and a
    default model, review the changes and confirm.
-5. For Antigravity CLI, run **Agent Gateway: Launch Antigravity CLI**. It asks
+5. For Antigravity CLI, select the launch button on its row in
+   **Configure Coding Agents**. It asks
    before sending one verification request, then opens an interactive `agy`
    session with temporary key and model settings.
 
@@ -85,21 +86,21 @@ and type **Agent Gateway**.
 
 ## Supported agents
 
-| Agent                    | How it is configured                                                                                                                                                              |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Claude Code              | Configures the gateway and automatic model discovery.                                                                                                                             |
-| Codex                    | Adds an `agent-gateway` provider with automatic model discovery and makes it the default. On macOS, enables Codex's native system proxy resolver to honor proxy exceptions.       |
-| Gemini CLI               | Configures the endpoint, key, model and authentication. Restart the CLI; shell or project overrides may take precedence. Not yet verified live.                                   |
-| Antigravity CLI (`agy`)  | **Launch Antigravity CLI** asks for a model, verifies one request, then launches with session-only settings and environment. Saved CLI settings and shell profiles are unchanged. |
-| Oh My Pi (omp)           | Adds the gateway with automatic model discovery and sets the global `modelRoles.default`; project and session roles may override it.                                              |
-| Pi                       | Adds the gateway with its model list and sets global `defaultProvider` and `defaultModel`; reconfigure after models change.                                                       |
-| Hermes Agent             | Adds an `agent-gateway` provider and selects it and the chosen model as global defaults.                                                                                          |
-| OpenClaw                 | Adds the gateway with its model list. Checked against OpenClaw's documentation, not yet tested with a live install.                                                               |
-| Kilo Code                | Adds the gateway with its model list and sets `model` to `agent-gateway/<model>` for new sessions.                                                                                |
-| Cline (CLI)              | Adds an OpenAI Compatible provider and makes it active; switch models with `cline -m <model>`. The Cline VS Code extension is set up by hand.                                     |
-| DeepSeek Harness (`dsh`) | Adds the gateway with its model list and makes your chosen model the default; removing it restores the previous default.                                                          |
-| Cursor                   | Manual setup only; see [Cursor manual setup](#cursor-manual-setup).                                                                                                               |
-| Any other agent          | Use the OpenAI, Anthropic or Gemini base URL; see [manual setup](docs/reference.md#manual-client-setup).                                                                          |
+| Agent                    | How it is configured                                                                                                                                                                                            |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude Code              | Configures the gateway and automatic model discovery.                                                                                                                                                           |
+| Codex                    | Adds an `agent-gateway` provider with automatic model discovery and makes it the default. On macOS, enables Codex's native system proxy resolver to honor proxy exceptions.                                     |
+| Gemini CLI               | Configures the endpoint, key, model and authentication. Restart the CLI; shell or project overrides may take precedence. Not yet verified live.                                                                 |
+| Antigravity CLI (`agy`)  | The launch button on its **Configure Coding Agents** row asks for a model, verifies one request, then launches with session-only settings and environment. Saved CLI settings and shell profiles are unchanged. |
+| Oh My Pi (omp)           | Adds the gateway with automatic model discovery and sets the global `modelRoles.default`; project and session roles may override it.                                                                            |
+| Pi                       | Adds the gateway with its model list and sets global `defaultProvider` and `defaultModel`; reconfigure after models change.                                                                                     |
+| Hermes Agent             | Adds an `agent-gateway` provider and selects it and the chosen model as global defaults.                                                                                                                        |
+| OpenClaw                 | Adds the gateway with its model list. Checked against OpenClaw's documentation, not yet tested with a live install.                                                                                             |
+| Kilo Code                | Adds the gateway with its model list and sets `model` to `agent-gateway/<model>` for new sessions.                                                                                                              |
+| Cline (CLI)              | Adds an OpenAI Compatible provider and makes it active; switch models with `cline -m <model>`. The Cline VS Code extension is set up by hand.                                                                   |
+| DeepSeek Harness (`dsh`) | Adds the gateway with its model list and makes your chosen model the default; removing it restores the previous default.                                                                                        |
+| Cursor                   | Manual setup only; see [Cursor manual setup](#cursor-manual-setup).                                                                                                                                             |
+| Any other agent          | Use the OpenAI, Anthropic or Gemini base URL; see [manual setup](docs/reference.md#manual-client-setup).                                                                                                        |
 
 Each changed file is backed up next to itself as
 `<file>.agent-gateway-<timestamp>.bak`. **Configure Coding Agents** >

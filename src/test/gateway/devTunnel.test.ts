@@ -356,14 +356,8 @@ suite("devTunnel", () => {
       text,
       /OpenAI-compatible base URL: https:\/\/x-1\.jpe1\.devtunnels\.ms\/v1\n/,
     );
-    assert.match(
-      text,
-      /Use this URL and the gateway API key in an OpenAI-compatible client/,
-    );
-    assert.match(
-      text,
-      /To add it as an upstream.*Manage Remote APIs.*Add remote API/,
-    );
+    assert.match(text, /gateway API key in an OpenAI-compatible client/);
+    assert.match(text, /Manage Remote APIs.*Add remote API/);
   });
 });
 

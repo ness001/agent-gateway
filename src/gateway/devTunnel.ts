@@ -589,6 +589,6 @@ export function clientSetupText(hostname: string, url: string): string {
   return [
     `Suggested name: ${sanitizeHostName(hostname)}`,
     `OpenAI-compatible base URL: ${url}`,
-    "Use this URL and the gateway API key in an OpenAI-compatible client. To add it as an upstream in Agent Gateway, choose 'Manage Remote APIs' > 'Add remote API'.",
+    "Use it with the gateway API key in an OpenAI-compatible client, or add it under 'Manage Remote APIs' > 'Add remote API'.",
   ].join("\n");
 }

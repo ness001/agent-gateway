@@ -2,22 +2,11 @@ import * as path from "path";
 
 import { ClientAdapter, ClientPlan } from "./types";
 
-function homeJoin(
-  home: string,
-  platform: NodeJS.Platform,
-  ...parts: string[]
-): string {
-  return platform === "win32"
-    ? path.win32.join(home, ...parts)
-    : path.posix.join(home, ...parts);
-}
-
 export const cursorAdapter: ClientAdapter = {
   id: "cursor",
   label: "Cursor",
   discovery: "manual",
-  caveat:
-    "Cursor BYOK settings are manual. Requests and API keys pass through Cursor's servers; the gateway must be publicly reachable.",
+  caveat: "Manual BYOK setup; requests pass through Cursor's servers.",
   detectPaths(home, platform) {
     if (platform === "win32") {
       return [path.win32.join(home, "AppData", "Roaming", "Cursor")];
@@ -35,18 +24,16 @@ export const cursorAdapter: ClientAdapter = {
   plan(_input): ClientPlan {
     return {
       changes: [],
-      summary: [
-        "Cursor requires manual setup; see the Cursor setup section in the README.",
-      ],
+      summary: ["Cursor: manual setup (see README)."],
       manualSteps: [
-        "Configure Cursor manually using the Cursor setup steps in the Agent Gateway README. The extension does not change or verify Cursor settings.",
+        "Follow Cursor manual setup in the README; Cursor settings are not changed.",
       ],
     };
   },
   unplan(): ClientPlan {
     return {
       changes: [],
-      summary: ["Cursor settings were not changed by Agent Gateway."],
+      summary: ["Cursor settings were not changed."],
     };
   },
 };

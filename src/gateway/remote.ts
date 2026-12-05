@@ -161,7 +161,7 @@ function statusHint(status: number): string {
     return `check the API URL or tunnel; ${NOT_SUPPORTED}`;
   }
   if (status === 502 || status === 503 || status === 504) {
-    return "the remote API or its tunnel is unavailable; check the API service and any tunnel host.";
+    return "the remote API or its tunnel is unavailable.";
   }
   if (status >= 300 && status < 400) {
     return "the URL redirects; use the API origin directly.";
