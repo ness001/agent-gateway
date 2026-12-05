@@ -103,10 +103,11 @@ For the complete release workflow, use the repository-local
 
 To release:
 
-1. Update `version` in `package.json` and the [changelog](CHANGELOG.md).
-2. Run the soak suite against a dev build.
-3. Push to `main` and wait for CI to pass on all three OSes.
-4. Tag that commit: `git tag v0.1.1 && git push origin v0.1.1`.
+1. Merge pull requests to `main` with Conventional Commit titles (`feat:`, `fix:`).
+2. Release Please keeps a release PR open that updates `package.json` and
+   `CHANGELOG.md`. Merge it when you want to publish.
+3. After CI passes on `main`, `tag-version.yml` creates the `v<version>` tag and
+   starts the release workflow.
 
 [`.github/workflows/release.yml`](.github/workflows/release.yml) does not rerun
 the tests. It stops unless CI passed on the tagged commit, checks the tag
