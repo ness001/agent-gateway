@@ -1,0 +1,12 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "packages": {
+    ".": {
+      "release-type": "node",
+      "package-name": "agent-gateway",
+      "changelog-path": "CHANGELOG.md",
+      "release-as": "0.22.0",
+      "skip-github-release": true
+    }
+  }
+}
