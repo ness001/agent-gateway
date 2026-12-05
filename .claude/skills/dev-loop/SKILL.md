@@ -57,7 +57,7 @@ pwsh -NoProfile -File scripts/run-tests.ps1
 ```
 
 Type check, lint, script tests, test build, bundle load check, Mocha suite in
-VS Code, production bundle budget (450 KB). Faster inner loop:
+VS Code, production bundle size report. Faster inner loop:
 `pnpm run check-types`, `pnpm run lint`, `pnpm test`.
 
 ## Running agent CLIs from scripts

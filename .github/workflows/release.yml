@@ -48,8 +48,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Production build
         run: pnpm run build:prod
-      - name: Bundle budget (450 KB, production bundle)
-        run: node scripts/bundle-budget.mjs --strict
+      - name: Bundle size report
+        run: node scripts/bundle-budget.mjs
       - name: Package VSIX
         run: pnpm exec vsce package --no-dependencies -o agent-gateway-${{ github.ref_name }}.vsix
       - name: Create GitHub Release

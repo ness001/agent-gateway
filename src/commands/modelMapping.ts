@@ -197,14 +197,14 @@ export async function editModelMapping(
         {
           label: "Leave empty (no explicit mapping)",
           id: "",
-          description: current === "" ? "Current" : undefined,
+          description: current === "" ? "current" : undefined,
         },
         ...candidates
           .sort((a, b) => a.id.localeCompare(b.id))
           .map((m) => ({
             label: m.id,
             id: m.id,
-            description: m.id === current ? "Current" : m.displayName,
+            description: m.id === current ? "current" : m.displayName,
           })),
       ],
       {

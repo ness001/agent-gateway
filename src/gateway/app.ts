@@ -668,7 +668,7 @@ export function createGatewayApp(deps: GatewayAppDeps): Hono {
         return errorResponse(
           protocol,
           503,
-          `Remote upstream '${entry.remote}' is not configured.`,
+          `Remote API '${entry.remote}' is not configured.`,
         );
       }
       if (
@@ -766,7 +766,7 @@ export function createGatewayApp(deps: GatewayAppDeps): Hono {
             context.errorKind = `remote_${error.category.replace(/\s+/g, "_")}`;
           }
           deps.logger.warn(
-            `[${reqId}] Remote upstream ${logId(remote.name)} unavailable: ${error.category} (HTTP ${error.status}).`,
+            `[${reqId}] Remote API ${logId(remote.name)} unavailable: ${error.category} (HTTP ${error.status}).`,
           );
           return errorResponse(protocol, error.status, error.message);
         }

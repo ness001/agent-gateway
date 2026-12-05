@@ -1088,7 +1088,7 @@ suite("Gateway app", () => {
         });
       }) as typeof fetch;
       const app = createGatewayApp(h.deps);
-      const msg = `Remote upstream 'box' is unavailable: ${category}.`;
+      const msg = `Remote API 'box' is unavailable: ${category}.`;
       const o = await app.fetch(
         post("/v1/responses", { model: "box--gpt-5-remote" }, headers),
       );
@@ -1109,7 +1109,7 @@ suite("Gateway app", () => {
       assert.ok(
         h.logs.some(
           (l) =>
-            /^\[[^\]]+\] Remote upstream "box" unavailable: /.test(l) &&
+            /^\[[^\]]+\] Remote API "box" unavailable: /.test(l) &&
             l.includes(category),
         ),
       );
@@ -1133,7 +1133,7 @@ suite("Gateway app", () => {
     assert.strictEqual(r.status, 502);
     assert.strictEqual(
       (await r.json()).error.message,
-      "Remote upstream 'box' is unavailable: connection refused. Check that the remote API and any tunnel are running.",
+      "Remote API 'box' is unavailable: connection refused. Check that the remote API and any tunnel are running.",
     );
   });
 

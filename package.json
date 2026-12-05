@@ -269,12 +269,12 @@
       },
       {
         "command": "agentGateway.setApiKey",
-        "title": "Set Gateway API Key",
+        "title": "Set or Remove Gateway API Key (Legacy)",
         "category": "Agent Gateway"
       },
       {
         "command": "agentGateway.setRemoteApiKey",
-        "title": "Set Remote Upstream API Key",
+        "title": "Set Remote API Key",
         "category": "Agent Gateway"
       },
       {
@@ -284,12 +284,12 @@
       },
       {
         "command": "agentGateway.addRemoteUpstream",
-        "title": "Add Remote Upstream",
+        "title": "Add Remote API",
         "category": "Agent Gateway"
       },
       {
         "command": "agentGateway.removeRemoteUpstream",
-        "title": "Remove Remote Upstream",
+        "title": "Remove Remote API",
         "category": "Agent Gateway"
       },
       {
@@ -299,7 +299,7 @@
       },
       {
         "command": "agentGateway.setWebSearchApiKey",
-        "title": "Set Web Search Engine",
+        "title": "Set Web Search Engine (Legacy)",
         "category": "Agent Gateway"
       },
       {

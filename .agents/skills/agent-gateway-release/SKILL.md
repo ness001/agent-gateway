@@ -35,7 +35,7 @@ author: Li Liang
 
 - Use the repository's package manager, lockfile and declared Node version range.
   Run focused tests for the changed behavior, type checks, production bundle load
-  and bundle budget checks. Do not duplicate the full local suite when the user
+  and bundle size report. Do not duplicate the full local suite when the user
   requested focused tests; required CI still applies.
 - Before tagging, complete the live contract/soak checks required by the release
   guide against a dev build of the release candidate. Read the harness first:

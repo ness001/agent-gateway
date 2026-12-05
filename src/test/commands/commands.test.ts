@@ -168,7 +168,7 @@ suite("commands/status", () => {
     assert.deepStrictEqual(
       items.filter((i) => i.action).map((i) => [i.action, i.label]),
       [
-        ["models", "Models: 3"],
+        ["models", "Available models: 3"],
         ["apiUrls", "$(link) API URLs"],
         ["restart", "$(debug-restart) Restart gateway"],
         ["changePort", "$(plug) Change port"],
@@ -202,7 +202,7 @@ suite("commands/status", () => {
     assert.ok(
       statusItems(
         health({ fallbackModel: null, fallbackModelSource: null }),
-      ).some((i) => i.label === "Fallback model: none"),
+      ).some((i) => i.label === "Fallback model: None"),
     );
   });
 
@@ -353,11 +353,11 @@ suite("commands/clients", () => {
   test("describes items; model-list update only for static clients", () => {
     assert.strictEqual(
       clientItemDescription(true, "auto", "up to date"),
-      "Configured — matches shared gateway defaults · installed · auto discovery",
+      "installed · auto discovery · Configured — matches shared gateway defaults",
     );
     assert.strictEqual(
       clientItemDescription(false, "static", "configured"),
-      "Differs from shared gateway defaults: configuration files · writes model list",
+      "writes model list · Differs from shared gateway defaults: configuration files",
     );
     assert.deepStrictEqual(clientActions([piAdapter]), [
       "configure",

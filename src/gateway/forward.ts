@@ -137,7 +137,7 @@ export class RemoteUnavailableError extends Error {
     readonly category: RemoteFailureCategory = "network error",
   ) {
     super(
-      `Remote upstream '${remoteName}' is unavailable: ${category}. ${HINTS[category]}`,
+      `Remote API '${remoteName}' is unavailable: ${category}. ${HINTS[category]}`,
     );
     this.name = "RemoteUnavailableError";
     // 504 only when the remote may be alive but slow; otherwise it is a bad gateway.

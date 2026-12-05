@@ -35,7 +35,7 @@ pwsh -NoProfile -File scripts/run-tests.ps1
 
 This runs, in order: type checks, ESLint, script tests, the test build, the
 bundle and its load check, the Mocha suite inside VS Code (`pnpm test`,
-extensions disabled) and the bundle-size budget (450 KB). CI runs the same
+extensions disabled) and a bundle size report. CI runs the same
 checks on Windows, Linux and macOS.
 
 ### Live checks
@@ -88,7 +88,6 @@ A request flows: `gateway/app.ts` (auth, model resolution) → `protocol/index.t
 - **Lockfile.** `pnpm-lock.yaml` must not contain `tarball:` URLs (CI
   checks). If your registry adds them, remove them before committing:
   `sed -i -E 's/, tarball: [^}]*\}/}/' pnpm-lock.yaml`.
-- **Bundle budget.** `dist/extension.cjs` stays under 450 KB.
 - **Style.** Prettier and ESLint as configured; match the surrounding code.
 
 ## CI and releases

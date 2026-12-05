@@ -62,7 +62,7 @@ suite("antigravity adapter", () => {
     assert.equal(antigravityAdapter.discovery, "session");
     assert.match(
       clientItemDescription(false, "session", "session launch available"),
-      /Launch and verify/,
+      /launch button/,
     );
     assert.deepEqual(
       antigravityAdapter.configPaths(input().home, input().platform),
