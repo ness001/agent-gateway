@@ -275,7 +275,7 @@ OpenAI and Gemini clients get 503 (`service_unavailable_error` /
 Prompts, request bodies, tool arguments, search queries, URLs, page text and
 credentials are never logged.
 
-## Remote upstreams
+## Remote APIs
 
 A remote upstream is another machine's Agent Gateway or an OpenAI-compatible
 server. Enter its origin or its `/v1` base URL. Discovery uses `GET /v1/models`.

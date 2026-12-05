@@ -7,7 +7,7 @@ const LEVELS: GatewayLogLevel[] = ["error", "warning", "info", "debug"];
 export function logLevelItems(current: GatewayLogLevel) {
   return LEVELS.map((level) => ({
     label: level,
-    description: level === current ? "Current" : undefined,
+    description: level === current ? "current" : undefined,
     picked: level === current,
   }));
 }

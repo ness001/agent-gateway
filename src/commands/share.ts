@@ -443,7 +443,7 @@ async function startSharing(
     const result = await vscode.window.withProgress(
       {
         location: vscode.ProgressLocation.Notification,
-        title: "Preparing dev tunnel...",
+        title: "Preparing dev tunnel…",
       },
       () =>
         cli.ensureTunnel(

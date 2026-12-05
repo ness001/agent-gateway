@@ -55,6 +55,7 @@ const icons = {
   logLevel: 'M2 4h12 M2 8h12 M2 12h12 M5 2v4 M11 6v4 M7 10v4',
   error: 'M8 3v6 M8 12h.1 M8 1 1 14h14z'
 };
+const states = { Ready: 'm3 8 3 3 7-7', Error: 'M4 4l8 8 M12 4l-8 8', 'Port conflict': 'M8 3v6 M8 12h.1 M8 1 1 14h14z', 'Waiting for Copilot': 'M8 4v4l3 2 M14 8a6 6 0 1 1-12 0 6 6 0 0 1 12 0', Starting: 'M14 8a6 6 0 1 1-6-6', Disabled: 'M3 13 13 3 M14 8a6 6 0 1 1-12 0 6 6 0 0 1 12 0', 'Running in another window': 'M2 3h12v10H2z M2 6h12' };
 let previous = '';
 window.addEventListener('message', ({data}) => {
   if (data.type !== 'sections') return;
@@ -95,7 +96,7 @@ window.addEventListener('message', ({data}) => {
       svg.setAttribute('stroke-linecap', 'round');
       svg.setAttribute('stroke-linejoin', 'round');
       const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      path.setAttribute('d', icons[item.id] || icons.state);
+      path.setAttribute('d', (/^(state|owner)$/.test(item.id) && states[item.value]) || icons[item.id] || icons.state);
       svg.append(path);
       const text = document.createElement('span');
       text.textContent = item.label;

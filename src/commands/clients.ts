@@ -96,11 +96,11 @@ export function clientItemDescription(
           : state === "manual setup required"
             ? "Manual setup required"
             : state === "session launch available"
-              ? "Launch and verify from Agent Setup"
+              ? "Use the launch button on this row"
               : state === "not configured"
                 ? "Not configured"
                 : "Configuration could not be read";
-  return [status, installed ? "installed" : "", DISCOVERY_LABELS[discovery]]
+  return [installed ? "installed" : "", DISCOVERY_LABELS[discovery], status]
     .filter(Boolean)
     .join(" · ");
 }
@@ -166,7 +166,7 @@ async function pickClients(
         ),
         detail: [
           paths.length
-            ? `Differs from shared gateway defaults: ${paths.join(", ")}. Review differences before applying; existing choices may be intentional.`
+            ? `Files: ${paths.join(", ")}. Preview before applying; existing choices may be intentional.`
             : "",
           a.caveat,
         ]
@@ -181,7 +181,7 @@ async function pickClients(
   picker.canSelectMany = true;
   picker.ignoreFocusOut = true;
   picker.title = `${verb}: select coding agents`;
-  picker.placeholder = `Shared target: ${input.defaultModel}. Use the diff button to preview without applying.`;
+  picker.placeholder = `${input.defaultModel ? `Shared target: ${input.defaultModel}. ` : "No gateway models yet. "}Use the diff button to preview without applying.`;
   picker.items = items.map((item) => ({
     ...item,
     buttons: [

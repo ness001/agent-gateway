@@ -401,7 +401,7 @@ suite("commands/status models", () => {
         picks++;
         if (picks === 1) {
           const row = items.find((i) => i.action === "models");
-          assert.strictEqual(row?.label, "Models: 2");
+          assert.strictEqual(row?.label, "Available models: 2");
           return row;
         }
         assert.strictEqual(options.matchOnDescription, true);

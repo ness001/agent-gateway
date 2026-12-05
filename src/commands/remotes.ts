@@ -39,7 +39,7 @@ export function remoteListItems(
 ): RemoteListItem[] {
   return [
     {
-      label: "$(add) Add remote API...",
+      label: "$(add) Add remote API…",
       detail:
         "Use an OpenAI-compatible API URL, including a shared dev tunnel URL",
     },
@@ -68,7 +68,7 @@ async function probe(name: string, url: string, apiKey: string | undefined) {
   return vscode.window.withProgress(
     {
       location: vscode.ProgressLocation.Notification,
-      title: `Probing ${url}...`,
+      title: `Probing ${url}…`,
     },
     () => discoverRemote({ name, url }, { apiKey, attempts: 1 }),
   );
@@ -169,7 +169,7 @@ async function changeRemoteUrl(
     mergeRemote(current, { name, url }).value,
     vscode.ConfigurationTarget.Global,
   );
-  logger.info(`Changed URL of remote upstream '${name}' to ${url}.`);
+  logger.info(`Changed URL of remote API '${name}' to ${url}.`);
   void vscode.window.showInformationMessage(`${name} now points at ${url}.`);
 }
 
@@ -275,7 +275,7 @@ export async function addRemoteUpstream(
   const probe = await vscode.window.withProgress(
     {
       location: vscode.ProgressLocation.Notification,
-      title: `Probing ${url}...`,
+      title: `Probing ${url}…`,
     },
     () => discoverRemote({ name, url }, { apiKey: key, attempts: 1 }),
   );
@@ -305,7 +305,7 @@ export async function addRemoteUpstream(
     mergeRemote(current, { name, url }).value,
     vscode.ConfigurationTarget.Global,
   );
-  logger.info(`Added remote upstream '${name}' (${url}).`);
+  logger.info(`Added remote API '${name}' (${url}).`);
   void vscode.window.showInformationMessage(
     `Added ${name}: models appear as ${name}--<modelId>`,
   );
@@ -339,6 +339,6 @@ export async function removeRemoteUpstream(
     vscode.ConfigurationTarget.Global,
   );
   await context.secrets.delete(remoteApiKeySecretKey(name));
-  logger.info(`Removed remote upstream '${name}'.`);
+  logger.info(`Removed remote API '${name}'.`);
   void vscode.window.showInformationMessage(`Removed ${name}.`);
 }

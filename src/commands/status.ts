@@ -170,8 +170,12 @@ export function statusItems(
   sharing: DevTunnelSharingState = devTunnelSharingState(),
 ): StatusItem[] {
   return [
-    { label: `Status: ${h.status}` },
-    { label: `Listener: ${h.listener.address ?? "inactive"}` },
+    { label: `Gateway: ${h.status}` },
+    { label: `Extension version: ${h.bridgeVersion}` },
+    {
+      label: `Copilot Chat: ${h.copilot.installed ? (h.copilot.active ? "Active" : "Installed, inactive") : "Not installed"}`,
+    },
+    { label: `Listener: ${h.listener.address ?? "Inactive"}` },
     {
       label: `Dev tunnel sharing: ${devTunnelSharingText(sharing)}`,
       description: sharing.url,
@@ -183,7 +187,7 @@ export function statusItems(
             : undefined,
     },
     {
-      label: `Models: ${h.modelCount}`,
+      label: `Available models: ${h.modelCount}`,
       detail:
         "Browse discovered local and remote models; select to copy a model ID.",
       action: "models",
@@ -193,7 +197,7 @@ export function statusItems(
           label: `Fallback model: ${h.fallbackModel}`,
           description: h.fallbackModelSource ?? undefined,
         }
-      : { label: "Fallback model: none" },
+      : { label: "Fallback model: None" },
     ...h.remotes.map((r) => ({
       label: `Remote ${r.name}: ${remoteStateText(r)}`,
     })),
@@ -223,10 +227,6 @@ export function statusItems(
             : description,
       action,
     })),
-    {
-      label: `Copilot Chat: ${h.copilot.installed ? (h.copilot.active ? "active" : "installed, inactive") : "not installed"}`,
-    },
-    { label: `Extension version: ${h.bridgeVersion}` },
   ];
 }
 

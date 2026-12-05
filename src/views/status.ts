@@ -4,6 +4,7 @@ import { devTunnelSharingState, devTunnelSharingText } from "../commands/share";
 import { STATUS_COMMANDS, type StatusAction } from "../commands/status";
 import type { Gateway } from "../gateway/gateway";
 import type { GatewayStatus, HealthSnapshot } from "../gateway/health";
+import { WEB_SEARCH_ENGINES } from "../protocol/hosted/catalog";
 import { readConfiguration } from "../utils/config";
 import { type SidebarSection, statusHtml } from "./statusHtml";
 
@@ -61,7 +62,6 @@ export class GatewayStatusProvider
       item.accessibilityInformation = { label: `${label}: ${value}` };
       if (action) {
         item.command = { command: STATUS_COMMANDS[action], title: label };
-        item.tooltip += "\nSelect to open the corresponding gateway command.";
       }
       return item;
     };
@@ -101,7 +101,7 @@ export class GatewayStatusProvider
       row(
         "remotes",
         "Remote APIs",
-        `${h.remotes.filter((r) => r.status === "ready").length} ready / ${h.remotes.length} configured`,
+        `${h.remotes.filter((r) => r.status === "ready").length}/${h.remotes.length} ready`,
         "remote",
         "remotes",
       ),
@@ -122,7 +122,8 @@ export class GatewayStatusProvider
       row(
         "search",
         "Web search engine",
-        config.webSearch.provider,
+        WEB_SEARCH_ENGINES.find((e) => e.id === config.webSearch.provider)
+          ?.label ?? "Off",
         "search",
         "webSearch",
       ),
