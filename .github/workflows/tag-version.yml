@@ -12,6 +12,8 @@ on:
 permissions:
   contents: write
   actions: write
+  pull-requests: write
+  issues: write
 
 concurrency:
   group: tag-package-version
@@ -52,6 +54,14 @@ jobs:
             git tag "$tag" "$sha"
             git push origin "refs/tags/$tag"
           fi
+
+          # Release Please stops while a merged release PR is still "pending".
+          pending="$(gh pr list --state merged --label "autorelease: pending" \
+            --json number,mergeCommit -q ".[] | select(.mergeCommit.oid == \"$target_sha\") | .number")"
+          for pr in $pending; do
+            gh label create "autorelease: tagged" --color ededed --force >/dev/null
+            gh pr edit "$pr" --remove-label "autorelease: pending" --add-label "autorelease: tagged"
+          done
 
           release_run="$(gh run list --workflow release.yml --branch "$tag" \
             --json databaseId,headSha \

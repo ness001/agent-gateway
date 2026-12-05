@@ -5,8 +5,8 @@
       "release-type": "node",
       "package-name": "agent-gateway",
       "changelog-path": "CHANGELOG.md",
-      "release-as": "0.22.0",
-      "skip-github-release": true
+      "skip-github-release": true,
+      "include-component-in-tag": false
     }
   }
 }

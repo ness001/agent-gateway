@@ -1,7 +1,7 @@
 name: Release Please
 
-# Opens or updates the release PR (version + CHANGELOG). Merging it lets
-# tag-version.yml tag the new version after CI and start release.yml.
+# Opens or updates the release PR (version + CHANGELOG), then runs
+# scripts/release-auto-merge.sh: CI on the PR, merge, CI on main, tag + release.
 on:
   push:
     branches: [main]
@@ -12,19 +12,24 @@ permissions:
   pull-requests: write
   actions: write
 
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
 jobs:
   release-please:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
+      - uses: actions/checkout@v7
       - id: rp
         uses: googleapis/release-please-action@v4
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
-      # PRs opened with GITHUB_TOKEN do not start CI; run it so required checks report.
-      - name: Run CI on the release PR
-        if: steps.rp.outputs.pr
+      - name: Verify, merge and release the release PR
+        if: steps.rp.outputs.pr != ''
         env:
           GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ fromJSON(steps.rp.outputs.pr).headBranchName }}
-        run: gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+          PR: ${{ steps.rp.outputs.pr }}
+        run: bash scripts/release-auto-merge.sh
