@@ -3,7 +3,11 @@ import * as os from "node:os";
 import * as vscode from "vscode";
 
 import { applyPlan, loadFiles, redactSecrets } from "../clients/apply";
-import { CLIENT_DEFAULTS, sharedDefaultModel } from "../clients/defaults";
+import {
+  CLIENT_DEFAULTS,
+  agentModels,
+  sharedDefaultModel,
+} from "../clients/defaults";
 import {
   describeDifferences,
   redactConfigCredentials,
@@ -14,12 +18,16 @@ import type {
   ClientAdapter,
   ClientConfigInput,
   ClientPlan,
+  ClientRole,
   GatewayModel,
 } from "../clients/types";
+import { GATEWAY_PROVIDER_ID } from "../clients/types";
+import { ALIAS_PREFIX } from "../gateway/catalog";
 import type { Gateway } from "../gateway/gateway";
 import type { CatalogEntry } from "../gateway/types";
 import { LLM_API_KEY_SECRET_KEY } from "../utils/constant";
 import { logger } from "../utils/logger";
+import { previewUri } from "./previewDocuments";
 
 const LAST_MODEL_KEY = CLIENT_DEFAULTS.modelStateKey;
 
@@ -38,7 +46,8 @@ export type ClientConfigState =
   | "up to date"
   | "configured"
   | "not configured"
-  | "manual verification needed"
+  | "manual setup required"
+  | "session launch available"
   | "invalid configuration";
 
 /** Compare managed values with the shared target; restore records and formatting are ignored. */
@@ -48,7 +57,10 @@ export function clientConfigState(
   files: Record<string, string | undefined>,
 ): ClientConfigState {
   if (adapter.discovery === "manual") {
-    return "manual verification needed";
+    return "manual setup required";
+  }
+  if (adapter.discovery === "session") {
+    return "session launch available";
   }
   try {
     const plan = adapter.plan(input, files);
@@ -81,11 +93,13 @@ export function clientItemDescription(
         ? `Differs from shared gateway defaults: ${differences.length ? differences.join(", ") : "configuration files"}`
         : state === "invalid configuration"
           ? "Invalid configuration — repair required"
-          : state === "manual verification needed"
-            ? "Manual verification needed"
-            : state === "not configured"
-              ? "Not configured"
-              : "Configuration could not be read";
+          : state === "manual setup required"
+            ? "Manual setup required"
+            : state === "session launch available"
+              ? "Launch and verify from Agent Setup"
+              : state === "not configured"
+                ? "Not configured"
+                : "Configuration could not be read";
   return [status, installed ? "installed" : "", DISCOVERY_LABELS[discovery]]
     .filter(Boolean)
     .join(" · ");
@@ -119,6 +133,7 @@ async function pickClients(
   home: string,
   verb: string,
   input: ClientConfigInput,
+  launchAntigravity?: () => Promise<void>,
 ): Promise<ClientAdapter[] | undefined> {
   const items = await Promise.all(
     ALL_CLIENT_ADAPTERS.map(async (a) => {
@@ -170,6 +185,14 @@ async function pickClients(
   picker.items = items.map((item) => ({
     ...item,
     buttons: [
+      ...(item.adapter.id === "antigravity" && launchAntigravity
+        ? [
+            {
+              iconPath: new vscode.ThemeIcon("play"),
+              tooltip: "Configure and launch (session)",
+            },
+          ]
+        : []),
       {
         iconPath: new vscode.ThemeIcon("diff"),
         tooltip: "Preview differences",
@@ -189,7 +212,17 @@ async function pickClients(
         subscriptions.forEach((subscription) => subscription.dispose());
         picker.dispose();
       }),
-      picker.onDidTriggerItemButton(async ({ item }) => {
+      picker.onDidTriggerItemButton(async ({ item, button }) => {
+        if (
+          item.adapter.id === "antigravity" &&
+          button.tooltip === "Configure and launch (session)" &&
+          launchAntigravity
+        ) {
+          resolve(undefined);
+          picker.hide();
+          void launchAntigravity();
+          return;
+        }
         try {
           const files = await loadFiles(
             item.adapter.configPaths(home, process.platform),
@@ -233,6 +266,99 @@ async function pickDefaultModel(
   return picked?.label;
 }
 
+export interface RoleItem {
+  label: string;
+  description?: string;
+  /** undefined keeps the current value; null removes it. */
+  value?: string | null;
+}
+
+/** Choices for one role: keep, remove when set, then levels or agent models. */
+export function roleItems(
+  role: ClientRole,
+  models: GatewayModel[],
+  current: string | undefined,
+): RoleItem[] {
+  const values =
+    role.kind === "level"
+      ? [...(role.levels ?? [])]
+      : agentModels(models)
+          .map((m) => m.id)
+          .sort((a, b) => a.localeCompare(b));
+  const isCurrent = (value: string): boolean =>
+    current !== undefined &&
+    [value, `${GATEWAY_PROVIDER_ID}/${value}`, ALIAS_PREFIX + value].includes(
+      current,
+    );
+  return [
+    { label: "Keep current", description: current ?? "not set" },
+    ...(current === undefined
+      ? []
+      : [{ label: "Remove assignment", value: null }]),
+    ...values.map((value) => ({
+      label: value,
+      value,
+      description: isCurrent(value) ? "current" : undefined,
+    })),
+  ];
+}
+
+/** Role choices keyed by adapter ID; undefined when the user cancels. */
+async function pickModelRoles(
+  home: string,
+  adapters: ClientAdapter[],
+  input: ClientConfigInput,
+): Promise<Record<string, Record<string, string | null>> | undefined> {
+  const scope = await vscode.window.showQuickPick(
+    [
+      { label: "Main model only", roles: false },
+      {
+        label: "Also set model roles",
+        description: adapters.map((a) => a.label).join(", "),
+        roles: true,
+      },
+    ],
+    { title: "Configure Coding Agents: model roles", ignoreFocusOut: true },
+  );
+  if (!scope) {
+    return undefined;
+  }
+  const selections: Record<string, Record<string, string | null>> = {};
+  if (!scope.roles) {
+    return selections;
+  }
+  for (const adapter of adapters) {
+    let current: Record<string, string | undefined> = {};
+    try {
+      const files = await loadFiles(
+        adapter.configPaths(home, process.platform),
+      );
+      current = adapter.roleValues?.(input, files) ?? {};
+    } catch {
+      // The plan step reports unreadable configuration.
+    }
+    const choices: Record<string, string | null> = {};
+    for (const role of adapter.roles ?? []) {
+      const picked = await vscode.window.showQuickPick(
+        roleItems(role, input.models, current[role.id]),
+        {
+          title: `${adapter.label}: ${role.label}`,
+          placeHolder: `Main model: ${input.defaultModel}`,
+          ignoreFocusOut: true,
+        },
+      );
+      if (!picked) {
+        return undefined;
+      }
+      if (picked.value !== undefined) {
+        choices[role.id] = picked.value;
+      }
+    }
+    selections[adapter.id] = choices;
+  }
+  return selections;
+}
+
 async function showDiffs(
   plans: [ClientAdapter, ClientPlan][],
   secrets: (string | undefined)[],
@@ -242,18 +368,19 @@ async function showDiffs(
       if (c.before === c.after) {
         continue;
       }
-      const left = await vscode.workspace.openTextDocument({
-        content: redactConfigCredentials(
-          redactSecrets(c.before ?? "", secrets),
-        ),
-      });
-      const right = await vscode.workspace.openTextDocument({
-        content: redactConfigCredentials(redactSecrets(c.after ?? "", secrets)),
-      });
+      const name = c.path.split(/[\\/]/).pop() ?? "config";
+      const left = previewUri(
+        `before/${name}`,
+        redactConfigCredentials(redactSecrets(c.before ?? "", secrets)),
+      );
+      const right = previewUri(
+        `after/${name}`,
+        redactConfigCredentials(redactSecrets(c.after ?? "", secrets)),
+      );
       await vscode.commands.executeCommand(
         "vscode.diff",
-        left.uri,
-        right.uri,
+        left,
+        right,
         `${adapter.label}: ${c.path}${c.after === undefined ? " (delete)" : ""}`,
       );
     }
@@ -264,6 +391,7 @@ export async function runClientConfiguration(
   context: vscode.ExtensionContext,
   gw: Gateway,
   requested?: "configure" | "unconfigure",
+  launchAntigravity?: () => Promise<void>,
 ): Promise<void> {
   const port = gw.port;
   if (port === undefined) {
@@ -293,6 +421,7 @@ export async function runClientConfiguration(
       ? "Remove Gateway From Coding Agents"
       : "Configure Coding Agents",
     input,
+    requested === "unconfigure" ? undefined : launchAntigravity,
   );
   if (!adapters) {
     return;
@@ -319,12 +448,21 @@ export async function runClientConfiguration(
     mode === "configure"
       ? "Configure Coding Agents"
       : "Remove Gateway From Coding Agents";
+  const roleSelections: Record<string, Record<string, string | null>> = {};
   if (mode === "configure") {
     const picked = await pickDefaultModel(context, models);
     if (!picked) {
       return;
     }
     input.defaultModel = picked;
+    const withRoles = adapters.filter((a) => a.roles?.length);
+    if (withRoles.length > 0) {
+      const selected = await pickModelRoles(home, withRoles, input);
+      if (!selected) {
+        return;
+      }
+      Object.assign(roleSelections, selected);
+    }
   }
 
   const plans: [ClientAdapter, ClientPlan][] = [];
@@ -333,7 +471,9 @@ export async function runClientConfiguration(
     try {
       const files = await loadFiles(a.configPaths(home, process.platform));
       const plan =
-        mode === "configure" ? a.plan(input, files) : a.unplan(input, files);
+        mode === "configure"
+          ? a.plan({ ...input, roles: roleSelections[a.id] }, files)
+          : a.unplan(input, files);
       if (plan.blocked) {
         throw new Error(plan.blocked);
       }
@@ -445,11 +585,10 @@ export async function runClientConfiguration(
       ? ["Manual-step values were copied to the clipboard.", ""]
       : []),
   ].join("\n");
-  const doc = await vscode.workspace.openTextDocument({
-    language: "markdown",
-    content: md,
-  });
-  await vscode.commands.executeCommand("markdown.showPreview", doc.uri);
+  await vscode.commands.executeCommand(
+    "markdown.showPreview",
+    previewUri(`${verb.toLowerCase().replace(/\s+/g, "-")}.md`, md),
+  );
   logger.info(
     `${verb}: ${plans.map(([a]) => a.id).join(", ")}; ${changed.length} file(s) changed, ${backups.length} backup(s).`,
   );

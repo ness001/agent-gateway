@@ -1118,7 +1118,7 @@ suite("Gateway app", () => {
     });
   }
 
-  test("connection refused (closed port) suggests devtunnel host", async () => {
+  test("connection refused (closed port) suggests checking the API and tunnel", async () => {
     const h = harness();
     h.deps.fetchImpl = undefined;
     const server = http.createServer();
@@ -1133,7 +1133,7 @@ suite("Gateway app", () => {
     assert.strictEqual(r.status, 502);
     assert.strictEqual(
       (await r.json()).error.message,
-      "Remote upstream 'box' is unavailable: connection refused. Check that devtunnel host is running on that machine.",
+      "Remote upstream 'box' is unavailable: connection refused. Check that the remote API and any tunnel are running.",
     );
   });
 
@@ -1151,7 +1151,7 @@ suite("Gateway app", () => {
       assert.ok(
         h.logs.some((l) =>
           l.includes(
-            `remote "box" rejected the gateway credentials (HTTP ${status}); set the key with 'Agent Gateway: Manage Remote Gateways'`,
+            `remote "box" rejected the gateway credentials (HTTP ${status}); set the key with 'Agent Gateway: Manage Remote APIs'`,
           ),
         ),
       );

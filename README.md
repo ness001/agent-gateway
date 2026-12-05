@@ -37,7 +37,7 @@ configuration, manual steps and live-testing limitations.
 | **🔌 Keep your tools**         | Your agent's shell commands, file edits and MCP tools stay with your agent.                                                 |
 | **⚡ Set up from VS Code**     | Choose agents and a model, review the settings changes, then confirm. Backups and undo are built in.                        |
 | **🔀 Speak the right API**     | Anthropic Messages, OpenAI Responses and Chat Completions, and Gemini APIs—including streaming and tool-call translation.   |
-| **🌍 Connect your machines**   | Share through a dev tunnel or add remote gateways. Choose a local or remote model as an explicit fallback.                  |
+| **🌍 Connect your machines**   | Share an OpenAI-compatible URL through a dev tunnel or add a remote API. Choose a local or remote model as a fallback.      |
 | **🔎 Search and read the web** | Enable web search and URL fetch through Exa, Firecrawl, Tavily, Jina AI or You.com. Several engines offer anonymous access. |
 | **🔍 See what's happening**    | Inspect models, remotes and recent errors in **Status**. Follow request IDs without logging prompts or keys.                |
 
@@ -56,11 +56,13 @@ configuration, manual steps and live-testing limitations.
    check that it says **Ready**.
 4. Run **Agent Gateway: Configure Coding Agents**, pick your agents and a
    default model, review the changes and confirm.
+5. For Antigravity CLI, run **Agent Gateway: Launch Antigravity CLI**. It asks
+   before sending one verification request, then opens an interactive `agy`
+   session with temporary key and model settings.
 
 The selected model becomes the startup default where an agent supports it.
-Antigravity and Cursor still need manual model selection. Project, session, or
-command-line settings can override a global default. Follow any remaining setup
-or restart instructions shown for your agents.
+Project, session, or command-line settings can override a global default. Follow
+any remaining setup or restart instructions shown for your agents.
 The default local endpoint is `http://127.0.0.1:24444`. Open **Status** >
 **API URLs** to copy endpoints using your configured port, including token-count URLs.
 
@@ -75,7 +77,7 @@ To turn the gateway off without uninstalling, set `agentGateway.enabled` to `fal
 Open the Command Palette (**⇧⌘P** on macOS, **Ctrl+Shift+P** on Windows/Linux)
 and type **Agent Gateway**.
 
-![Agent Gateway commands in the VS Code Command Palette](images/command-palette.png)
+![Earlier Agent Gateway command labels in the VS Code Command Palette](images/command-palette.png)
 
 ## Explore
 
@@ -83,40 +85,78 @@ and type **Agent Gateway**.
 
 ## Supported agents
 
-| Agent                    | How it is configured                                                                                                                                                        |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Claude Code              | Configures the gateway and automatic model discovery.                                                                                                                       |
-| Codex                    | Adds an `agent-gateway` provider with automatic model discovery and makes it the default. On macOS, enables Codex's native system proxy resolver to honor proxy exceptions. |
-| Gemini CLI               | Configures the endpoint, key, model and authentication. Restart the CLI; shell or project overrides may take precedence. Not yet verified live.                             |
-| Antigravity CLI (`agy`)  | Configures Gemini mode and provides remaining setup steps. Requires a compatible model or mapping.                                                                          |
-| Oh My Pi (omp)           | Adds the gateway with automatic model discovery and sets the global `modelRoles.default`; project and session roles may override it.                                        |
-| Pi                       | Adds the gateway with its model list and sets global `defaultProvider` and `defaultModel`; reconfigure after models change.                                                 |
-| Hermes Agent             | Adds an `agent-gateway` provider and selects it and the chosen model as global defaults.                                                                                    |
-| OpenClaw                 | Adds the gateway with its model list. Checked against OpenClaw's documentation, not yet tested with a live install.                                                         |
-| Kilo Code                | Adds the gateway with its model list and sets `model` to `agent-gateway/<model>` for new sessions.                                                                          |
-| Cline (CLI)              | Adds an OpenAI Compatible provider and makes it active; switch models with `cline -m <model>`. The Cline VS Code extension is set up by hand.                               |
-| DeepSeek Harness (`dsh`) | Adds the gateway with its model list and makes your chosen model the default; removing it restores the previous default.                                                    |
-| Cursor                   | Shows manual steps. Cursor calls models from its own servers, so it needs a shared (dev tunnel) URL.                                                                        |
-| Any other agent          | Use the OpenAI, Anthropic or Gemini base URL; see [manual setup](docs/reference.md#manual-client-setup).                                                                    |
+| Agent                    | How it is configured                                                                                                                                                              |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude Code              | Configures the gateway and automatic model discovery.                                                                                                                             |
+| Codex                    | Adds an `agent-gateway` provider with automatic model discovery and makes it the default. On macOS, enables Codex's native system proxy resolver to honor proxy exceptions.       |
+| Gemini CLI               | Configures the endpoint, key, model and authentication. Restart the CLI; shell or project overrides may take precedence. Not yet verified live.                                   |
+| Antigravity CLI (`agy`)  | **Launch Antigravity CLI** asks for a model, verifies one request, then launches with session-only settings and environment. Saved CLI settings and shell profiles are unchanged. |
+| Oh My Pi (omp)           | Adds the gateway with automatic model discovery and sets the global `modelRoles.default`; project and session roles may override it.                                              |
+| Pi                       | Adds the gateway with its model list and sets global `defaultProvider` and `defaultModel`; reconfigure after models change.                                                       |
+| Hermes Agent             | Adds an `agent-gateway` provider and selects it and the chosen model as global defaults.                                                                                          |
+| OpenClaw                 | Adds the gateway with its model list. Checked against OpenClaw's documentation, not yet tested with a live install.                                                               |
+| Kilo Code                | Adds the gateway with its model list and sets `model` to `agent-gateway/<model>` for new sessions.                                                                                |
+| Cline (CLI)              | Adds an OpenAI Compatible provider and makes it active; switch models with `cline -m <model>`. The Cline VS Code extension is set up by hand.                                     |
+| DeepSeek Harness (`dsh`) | Adds the gateway with its model list and makes your chosen model the default; removing it restores the previous default.                                                          |
+| Cursor                   | Manual setup only; see [Cursor manual setup](#cursor-manual-setup).                                                                                                               |
+| Any other agent          | Use the OpenAI, Anthropic or Gemini base URL; see [manual setup](docs/reference.md#manual-client-setup).                                                                          |
 
 Each changed file is backed up next to itself as
 `<file>.agent-gateway-<timestamp>.bak`. **Configure Coding Agents** >
 **Remove gateway** reverts only what the gateway added.
 
+### Model roles
+
+After you pick the main model, **Configure Coding Agents** asks whether to set
+model roles. Choose **Also set model roles** to assign models to each agent's
+built-in roles. For each role, keep the current value, remove it or pick a new
+one, then review the diffs and apply. **Remove gateway** restores the previous
+values.
+
+| Agent       | Setting                          | Options                                                                                         |
+| ----------- | -------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Oh My Pi    | `modelRoles.smol`                | Gateway model for fast utility and subagent work.                                               |
+|             | `modelRoles.slow`                | Gateway model for deep reasoning and review.                                                    |
+|             | `modelRoles.plan`                | Gateway model for Plan mode.                                                                    |
+|             | `modelRoles.commit`              | Gateway model for commit messages.                                                              |
+| Pi          | `defaultThinkingLevel`           | `off`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`.                                    |
+| Claude Code | `ANTHROPIC_DEFAULT_OPUS_MODEL`   | Gateway model for the `opus` alias and `opusplan` in Plan Mode.                                 |
+|             | `ANTHROPIC_DEFAULT_SONNET_MODEL` | Gateway model for the `sonnet` alias and `opusplan` outside Plan Mode.                          |
+|             | `ANTHROPIC_DEFAULT_HAIKU_MODEL`  | Gateway model for the `haiku` alias and background tasks.                                       |
+|             | `CLAUDE_CODE_SUBAGENT_MODEL`     | Default gateway model for subagents; agent definitions and explicit spawn choices can override. |
+| Codex       | `model_reasoning_effort`         | `minimal`, `low`, `medium`, `high` or `xhigh`.                                                  |
+|             | `review_model`                   | Gateway model used by Codex `/review`.                                                          |
+
+Project settings, environment variables and command-line options can override
+these global values.
+
+### Cursor manual setup
+
+Follow [Cursor's BYOK documentation](https://cursor.com/help/models-and-usage/api-keys)
+for current settings and features. Where available, configure the OpenAI-compatible
+base URL to a publicly reachable Agent Gateway `/v1` URL, then add and select the
+gateway model IDs. Configure Coding Agents does not edit or verify Cursor settings.
+
+- BYOK requests, prompts and API keys pass through Cursor's servers.
+- Cursor's Zero Data Retention policy does not apply to BYOK requests.
+- BYOK currently applies to supported Chat requests. Tab completion and other
+  features continue to use Cursor's services; check Cursor's documentation for
+  current feature coverage.
+
 ## Commands
 
 All commands are under **Agent Gateway** in the Command Palette.
 
-| Command                      | What it does                                                                     |
-| ---------------------------- | -------------------------------------------------------------------------------- |
-| Status                       | Shows state, models, remotes, errors and copyable API URLs, with quick actions.  |
-| Restart Gateway              | Restarts the local gateway.                                                      |
-| Change Port                  | Moves the gateway to another port and offers to update your agents.              |
-| Set Fallback Model           | Selects an optional local or remote fallback model.                               |
-| Configure Coding Agents      | Sets up, updates or removes the gateway in your agents.                          |
-| Set Web Search Engine        | Chooses the web search engine and its API key.                                   |
-| Share Gateway via Dev Tunnel | Shares your gateway with another machine and manages the gateway API key.        |
-| Manage Remote Gateways       | Adds, tests or removes another machine's gateway.                                |
+| Command                      | What it does                                                                    |
+| ---------------------------- | ------------------------------------------------------------------------------- |
+| Status                       | Shows state, models, remotes, errors and copyable API URLs, with quick actions. |
+| Restart Gateway              | Restarts the local gateway.                                                     |
+| Change Port                  | Moves the gateway to another port and offers to update your agents.             |
+| Set Fallback Model           | Selects an optional local or remote fallback model.                             |
+| Configure Coding Agents      | Sets up, updates or removes the gateway in your agents.                         |
+| Set Web Search Engine        | Chooses the web search engine and its API key.                                  |
+| Share Gateway via Dev Tunnel | Shares your gateway with another machine and manages the gateway API key.       |
+| Manage Remote APIs           | Adds, tests or removes OpenAI-compatible upstream APIs.                         |
 
 ## Share models between machines
 
@@ -138,9 +178,10 @@ sign-in may still open a terminal for interactive steps. If `devtunnel` is
 installed outside PATH or WinGet Links, set `agentGateway.devTunnel.cliPath` to
 the full executable path in VS Code settings.
 
-On the other machine, run **Manage Remote Gateways** > **Add remote
-gateway**, paste the URL and enter the key. Its models appear as
-`<name>--<model>`.
+To use the shared URL as an upstream in another Agent Gateway, run **Manage
+Remote APIs** > **Add remote API**, paste the URL and enter the key. Its models
+appear as `<name>--<model>`. The same menu also accepts other compatible remote
+APIs; they must provide `/v1/models` for model discovery.
 
 > Anyone with the tunnel URL and key can use your Copilot models. Always set a
 > gateway API key before sharing.
@@ -167,17 +208,17 @@ Search queries, results and page text are never logged.
 
 ## Settings
 
-| Setting                                        | Default             | Description                                                                   |
-| ---------------------------------------------- | ------------------- | ----------------------------------------------------------------------------- |
-| `agentGateway.enabled`                         | `true`              | Run the gateway.                                                              |
-| `agentGateway.port`                            | `24444`             | Local port. Use **Change Port** to change it safely.                          |
-| `agentGateway.logLevel`                        | `info`              | `error`, `warning`, `info` or `debug`.                                        |
-| `agentGateway.remoteUpstreams`                 | `[]`                | Other machines' gateways (managed by **Manage Remote Gateways**).             |
-| `agentGateway.webSearch.provider`              | `none`              | Web search engine (managed by **Set Web Search Engine**).                     |
-| `agentGateway.webSearch.maxSearchesPerRequest` | `5`                 | Most searches per request (1-20).                                             |
-| `agentGateway.webSearch.model`                 | `""`                | Model for Gemini CLI search requests when its model is unknown.               |
-| `agentGateway.modelMappings`                   | Two empty mappings¹ | Map requested names to local or remote models in VS Code settings.           |
-| `agentGateway.fallbackModel`                   | `""`                | Model for unknown model names (managed by **Set Fallback Model**).            |
+| Setting                                        | Default             | Description                                                          |
+| ---------------------------------------------- | ------------------- | -------------------------------------------------------------------- |
+| `agentGateway.enabled`                         | `true`              | Run the gateway.                                                     |
+| `agentGateway.port`                            | `24444`             | Local port. Use **Change Port** to change it safely.                 |
+| `agentGateway.logLevel`                        | `info`              | `error`, `warning`, `info` or `debug`.                               |
+| `agentGateway.remoteUpstreams`                 | `[]`                | OpenAI-compatible upstream APIs (managed by **Manage Remote APIs**). |
+| `agentGateway.webSearch.provider`              | `none`              | Web search engine (managed by **Set Web Search Engine**).            |
+| `agentGateway.webSearch.maxSearchesPerRequest` | `5`                 | Most searches per request (1-20).                                    |
+| `agentGateway.webSearch.model`                 | `""`                | Model for Gemini CLI search requests when its model is unknown.      |
+| `agentGateway.modelMappings`                   | Two empty mappings¹ | Map requested names to local or remote models in VS Code settings.   |
+| `agentGateway.fallbackModel`                   | `""`                | Model for unknown model names (managed by **Set Fallback Model**).   |
 
 ¹ The default mapping keys are `claude-haiku-5.5` and `claude-sonnet-5`, both
 empty. They do not force a replacement model.

@@ -271,7 +271,7 @@ suite("forwardToRemote", () => {
         e.category === "connection refused" &&
         e.status === 502 &&
         e.message ===
-          "Remote upstream 'd' is unavailable: connection refused. Check that devtunnel host is running on that machine.",
+          "Remote upstream 'd' is unavailable: connection refused. Check that the remote API and any tunnel are running.",
     );
   });
 

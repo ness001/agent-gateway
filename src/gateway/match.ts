@@ -264,3 +264,52 @@ export function resolveModelAlias(
   }
   return resolveFallbackModel(reg, opts)?.entry;
 }
+
+/** Resolve every built-in Gemini client name with the gateway request rules. */
+export function builtInGeminiAliasTargets(
+  reg: CatalogEntry[],
+  options: Pick<AliasOptions, "userAliases" | "fallbackModel"> = {},
+): Record<string, { target: string; fallback: boolean } | undefined> {
+  return Object.fromEntries(
+    Object.keys(DEFAULT_MODEL_ALIASES).map((id) => {
+      if (
+        options.userAliases &&
+        Object.prototype.hasOwnProperty.call(options.userAliases, id) &&
+        typeof options.userAliases[id] !== "string"
+      ) {
+        return [id, undefined];
+      }
+      if (
+        options.userAliases &&
+        Object.prototype.hasOwnProperty.call(options.userAliases, id) &&
+        options.userAliases[id] === ""
+      ) {
+        return [id, undefined];
+      }
+      const target = resolveModelAlias(reg, id, {
+        ...options,
+        operation: "gemini.generateContent",
+      });
+      return target
+        ? [
+            id,
+            {
+              target: target.id,
+              fallback:
+                !(
+                  typeof options.userAliases?.[id] === "string" &&
+                  resolveModel(reg, options.userAliases[id] as string, {
+                    allowFallback: false,
+                  })?.entry.operations.includes("gemini.generateContent")
+                ) &&
+                !bestLocalGeminiModel(
+                  reg,
+                  DEFAULT_MODEL_ALIASES[id],
+                  "gemini.generateContent",
+                ),
+            },
+          ]
+        : [id, undefined];
+    }),
+  );
+}

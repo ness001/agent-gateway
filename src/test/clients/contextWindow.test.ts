@@ -27,11 +27,23 @@ const input: ClientConfigInput = {
 };
 const claudeFile = "/home/test/.claude/settings.json";
 const codexFile = "/home/test/.codex/config.toml";
+type Files = Record<string, string | undefined>;
+function claudeFiles(files: Files, config = input): Files {
+  const next = { ...files };
+  for (const c of claudeCodeAdapter.plan(config, files).changes) {
+    next[c.path] = c.after;
+  }
+  return next;
+}
+function claudeRemove(files: Files): Files {
+  const next = { ...files };
+  for (const c of claudeCodeAdapter.unplan(input, files).changes) {
+    next[c.path] = c.after;
+  }
+  return next;
+}
 function claude(text: string | undefined, config = input): string {
-  return (
-    claudeCodeAdapter.plan(config, { [claudeFile]: text }).changes[0]?.after ??
-    text!
-  );
+  return claudeFiles({ [claudeFile]: text }, config)[claudeFile]!;
 }
 function codex(text: string | undefined, config = input): string {
   return (
@@ -61,18 +73,18 @@ suite("configured context windows", () => {
     const before = JSON.stringify({
       env: { CLAUDE_CODE_MAX_CONTEXT_TOKENS: "150000" },
     });
-    const once = claude(before);
-    const next = claude(once, {
+    const once = claudeFiles({ [claudeFile]: before });
+    const next = claudeFiles(once, {
       ...input,
       defaultModel: "other",
       models: [{ ...input.models[0], id: "other", contextWindow: 64000 }],
     });
-    assert.strictEqual(parse(next).env.CLAUDE_CODE_MAX_CONTEXT_TOKENS, "64000");
+    assert.strictEqual(
+      parse(next[claudeFile]!).env.CLAUDE_CODE_MAX_CONTEXT_TOKENS,
+      "64000",
+    );
     assert.deepStrictEqual(
-      parse(
-        claudeCodeAdapter.unplan(input, { [claudeFile]: next }).changes[0]
-          .after!,
-      ),
+      parse(claudeRemove(next)[claudeFile]!),
       parse(before),
     );
   });
@@ -97,8 +109,10 @@ suite("configured context windows", () => {
   });
   test("Hermes writes per-model capacities and refreshes removed or unknown metadata", () => {
     const plan = hermesAdapter.plan(input, {});
-    const file = "/home/test/.hermes/config.yaml";
-    const backup = "/home/test/.hermes/agent-gateway-default.json";
+    const [file, backup] = hermesAdapter.configPaths(
+      input.home,
+      input.platform,
+    );
     const text = plan.changes.find((c) => c.path === file)!.after!;
     const backupText = plan.changes.find((c) => c.path === backup)!.after!;
     assert.deepStrictEqual(parseYaml(text).providers["agent-gateway"].models, {
@@ -125,17 +139,16 @@ suite("configured context windows", () => {
         CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "85",
       },
     });
-    const once = claude(before);
-    assert.strictEqual(
-      parse(once).env.CLAUDE_CODE_MAX_CONTEXT_TOKENS,
-      "900000",
+    const once = claudeFiles({ [claudeFile]: before });
+    const env = parse(once[claudeFile]!).env;
+    assert.strictEqual(env.CLAUDE_CODE_MAX_CONTEXT_TOKENS, "900000");
+    assert.strictEqual(env.CLAUDE_CODE_MAX_OUTPUT_TOKENS, "128000");
+    assert.strictEqual(env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE, "85");
+    assert.strictEqual(claudeFiles(once)[claudeFile], once[claudeFile]);
+    assert.deepStrictEqual(
+      parse(claudeRemove(once)[claudeFile]!),
+      parse(before),
     );
-    assert.strictEqual(parse(once).env.CLAUDE_CODE_MAX_OUTPUT_TOKENS, "128000");
-    assert.strictEqual(parse(once).env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE, "85");
-    assert.strictEqual(claude(once), once);
-    const back = claudeCodeAdapter.unplan(input, { [claudeFile]: once })
-      .changes[0].after!;
-    assert.deepStrictEqual(parse(back), parse(before));
   });
   test("Claude resolves alias, suffix and remote IDs without inventing a capacity", () => {
     for (const id of [
@@ -173,10 +186,10 @@ suite("configured context windows", () => {
         AGENT_GATEWAY_PREVIOUS: JSON.stringify({ ANTHROPIC_MODEL: "opus" }),
       },
     });
-    const once = claude(before);
-    const unknown = claude(once, { ...input, models: [] });
+    const once = claudeFiles({ [claudeFile]: before });
+    const unknown = claudeFiles(once, { ...input, models: [] });
     assert.strictEqual(
-      parse(unknown).env.CLAUDE_CODE_MAX_CONTEXT_TOKENS,
+      parse(unknown[claudeFile]!).env.CLAUDE_CODE_MAX_CONTEXT_TOKENS,
       "200000",
     );
     const legacyBack = claudeCodeAdapter.unplan(input, { [claudeFile]: before })
@@ -185,9 +198,9 @@ suite("configured context windows", () => {
       parse(legacyBack).env.CLAUDE_CODE_MAX_CONTEXT_TOKENS,
       "200000",
     );
-    const fresh = claude(undefined);
+    const fresh = claudeFiles({ [claudeFile]: undefined });
     assert.strictEqual(
-      parse(claude(fresh, { ...input, models: [] })).env
+      parse(claudeFiles(fresh, { ...input, models: [] })[claudeFile]!).env
         .CLAUDE_CODE_MAX_CONTEXT_TOKENS,
       undefined,
     );

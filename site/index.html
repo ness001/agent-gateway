@@ -1751,12 +1751,12 @@
               src="command-palette.png"
               width="622"
               height="240"
-              alt="Actual VS Code Command Palette listing Agent Gateway commands, including Set Web Search Engine, Manage Remote Gateways, Status, Configure Coding Agents, and Set Fallback Model."
+              alt="VS Code Command Palette listing Agent Gateway commands, including status, configuration and search."
               loading="lazy"
             />
             <figcaption>
-              PRODUCT SCREENSHOT · Agent Gateway commands in the VS Code Command
-              Palette.
+              PRODUCT SCREENSHOT · Earlier Agent Gateway command labels in the
+              VS Code Command Palette.
             </figcaption>
           </figure>
         </section>
@@ -1788,11 +1788,10 @@
                 Share Copilot models<br />across machines.
               </h2>
               <p>
-                Work through the local gateway, or bring models from another
-                machine into the same list. On the host, use
-                <strong>Share Gateway via Dev Tunnel</strong>. On the other
-                machine, add its URL and key in
-                <strong>Manage Remote Gateways</strong>.
+                Use <strong>Share Gateway via Dev Tunnel</strong> to expose an
+                OpenAI-compatible URL for clients. To import models from that
+                URL or another compatible API, add it and its key under
+                <strong>Manage Remote APIs</strong>.
               </p>
               <p>
                 Tunnel hosting runs in an extension-managed background process,
@@ -2158,9 +2157,9 @@ status=200</pre>
                 <p>
                   The gateway listens on loopback by default, but model requests
                   still go to the provider that serves the selected model.
-                  Remote gateways and optional web tools introduce the services
-                  you choose. Prompts and keys are not logged; agent settings
-                  and backups may contain a gateway key and should be treated as
+                  Remote APIs and optional web tools introduce the services you
+                  choose. Prompts and keys are not logged; agent settings and
+                  backups may contain a gateway key and should be treated as
                   sensitive.
                 </p>
               </details>

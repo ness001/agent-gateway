@@ -351,9 +351,19 @@ suite("devTunnel", () => {
       "My PC#1",
       "https://x-1.jpe1.devtunnels.ms/v1",
     );
-    assert.match(text, /Name: My-PC-1/);
-    assert.match(text, /URL: https:\/\/x-1\.jpe1\.devtunnels\.ms\/v1\n/);
-    assert.match(text, /Manage Remote Gateways.*Add remote gateway/);
+    assert.match(text, /Suggested name: My-PC-1/);
+    assert.match(
+      text,
+      /OpenAI-compatible base URL: https:\/\/x-1\.jpe1\.devtunnels\.ms\/v1\n/,
+    );
+    assert.match(
+      text,
+      /Use this URL and the gateway API key in an OpenAI-compatible client/,
+    );
+    assert.match(
+      text,
+      /To add it as an upstream.*Manage Remote APIs.*Add remote API/,
+    );
   });
 });
 

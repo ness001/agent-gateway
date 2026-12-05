@@ -136,6 +136,12 @@ export function describeDifferences(plan: ClientPlan): string[] {
     } else if (/context|output.?token|limit/.test(key)) {
       categories.add("model limits");
     } else if (
+      /^modelroles\.(?!default$)|anthropic_default_(?:opus|sonnet|haiku)_model$|claude_code_subagent_model$|^review_model$|^model_reasoning_effort$|^defaultthinkinglevel$/.test(
+        path.toLowerCase(),
+      )
+    ) {
+      categories.add("model roles");
+    } else if (
       /default.*model|^model$|anthropic_model|modelroles|primary|model_provider|defaultprovider/.test(
         key,
       )

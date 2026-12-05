@@ -155,6 +155,19 @@ suite("openclawAdapter", () => {
 });
 
 suite("hermesAdapter", () => {
+  let originalHermesHome: string | undefined;
+  setup(() => {
+    originalHermesHome = process.env.HERMES_HOME;
+    delete process.env.HERMES_HOME;
+  });
+  teardown(() => {
+    if (originalHermesHome === undefined) {
+      delete process.env.HERMES_HOME;
+    } else {
+      process.env.HERMES_HOME = originalHermesHome;
+    }
+  });
+
   test("metadata", () => {
     assert.strictEqual(hermesAdapter.discovery, "auto");
     assert.ok(hermesAdapter.caveat);
@@ -169,6 +182,39 @@ suite("hermesAdapter", () => {
     assert.strictEqual(
       hermesHome("/home/me", "linux", { HERMES_HOME: "/opt/h" }),
       "/opt/h",
+    );
+  });
+
+  test("adapter reads and writes files in HERMES_HOME", () => {
+    process.env.HERMES_HOME = "C:\\custom-hermes";
+    const config = "C:\\custom-hermes\\config.yaml";
+    const backup = "C:\\custom-hermes\\agent-gateway-default.json";
+    assert.deepStrictEqual(
+      hermesAdapter.configPaths(input.home, input.platform),
+      [config, backup],
+    );
+    const before = "model:\n  provider: openrouter\n  default: old\n";
+    const plan = hermesAdapter.plan(input, { [config]: before });
+    const after = plan.changes.find((change) => change.path === config)?.after;
+    const saved = plan.changes.find((change) => change.path === backup)?.after;
+    assert.ok(after);
+    assert.ok(saved);
+    assert.strictEqual(
+      parseYaml(after).providers["agent-gateway"].default_model,
+      input.defaultModel,
+    );
+    const removal = hermesAdapter.unplan(input, {
+      [config]: after,
+      [backup]: saved,
+    });
+    assert.strictEqual(
+      removal.changes.find((change) => change.path === config)?.after,
+      before,
+    );
+    assert.ok(
+      removal.changes.some(
+        (change) => change.path === backup && change.after === undefined,
+      ),
     );
   });
 

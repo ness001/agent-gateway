@@ -3,6 +3,7 @@ import * as assert from "assert";
 import { buildRegistry } from "../../gateway/catalog";
 import { toModelInfo } from "../../gateway/discovery";
 import {
+  builtInGeminiAliasTargets,
   explainUnknownModel,
   isValidGeminiModelSegment,
   resolveFallbackModel,
@@ -364,6 +365,38 @@ suite("Gateway model aliases", () => {
     assert.strictEqual(alias("gemini-2.5-flash-lite"), "gemini-3-flash");
     assert.strictEqual(alias("gemini-3-pro-preview"), "gemini-3.1-pro-preview");
     assert.strictEqual(alias("gemini-9-ultra"), undefined);
+  });
+
+  test("exposes only built-in Antigravity aliases that route to Gemini models or user mappings", () => {
+    const reg = [gem("gemini-3-flash"), entry("gpt-6-astra")];
+    const direct = builtInGeminiAliasTargets(reg);
+    assert.deepEqual(direct["gemini-3-flash-preview"], {
+      target: "gemini-3-flash",
+      fallback: false,
+    });
+    assert.equal(direct["gemini-3-pro-preview"], undefined);
+
+    const mapped = builtInGeminiAliasTargets(reg, {
+      userAliases: { "gemini-3-pro-preview": "gpt-6-astra" },
+    });
+    assert.deepEqual(mapped["gemini-3-pro-preview"], {
+      target: "gpt-6-astra",
+      fallback: false,
+    });
+
+    const fallbackOnly = builtInGeminiAliasTargets(reg, {
+      fallbackModel: "gpt-6-astra",
+    });
+    assert.deepEqual(fallbackOnly["gemini-3-pro-preview"], {
+      target: "gpt-6-astra",
+      fallback: true,
+    });
+
+    const disabled = builtInGeminiAliasTargets(reg, {
+      userAliases: { "gemini-3-flash-preview": "" },
+      fallbackModel: "gpt-6-astra",
+    });
+    assert.equal(disabled["gemini-3-flash-preview"], undefined);
   });
 
   test("does not select Astra implicitly when no local Gemini model exists", () => {

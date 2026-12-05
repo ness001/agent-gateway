@@ -68,8 +68,16 @@ suite("Gateway status sidebar", () => {
         STATUS_COMMANDS.models,
       );
       assert.equal(
+        children.find((i) => i.id === "remotes")?.label,
+        "Remote APIs",
+      );
+      assert.equal(
         children.find((i) => i.id === "remotes")?.command?.command,
         STATUS_COMMANDS.remotes,
+      );
+      assert.equal(
+        rows.find((i) => i.id === "launchAntigravity"),
+        undefined,
       );
       assert.equal(
         children.find((i) => i.id === "fallback")?.command?.command,

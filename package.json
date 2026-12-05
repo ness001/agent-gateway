@@ -89,7 +89,7 @@
         "agentGateway.remoteUpstreams": {
           "type": "array",
           "default": [],
-          "description": "Named remote gateways, usually reached through dev tunnels. Remote models are advertised as {name}--{modelId}.",
+          "description": "Named OpenAI-compatible remote APIs, including shared dev tunnel URLs. Remote models are advertised as {name}--{modelId}.",
           "items": {
             "type": "object",
             "required": [
@@ -264,7 +264,7 @@
       },
       {
         "command": "agentGateway.manageRemoteUpstreams",
-        "title": "Manage Remote Gateways",
+        "title": "Manage Remote APIs",
         "category": "Agent Gateway"
       },
       {

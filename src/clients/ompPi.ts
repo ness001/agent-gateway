@@ -9,13 +9,14 @@ import * as path from "path";
 import { isMap, parseDocument } from "yaml";
 
 import { validContextWindow } from "./contextWindow";
-import { agentModels } from "./defaults";
+import { agentModels, roleChoices } from "./defaults";
 import { CLIENT_DEFAULTS } from "./defaults";
 import { gatewayApiKey, gatewayV1Url } from "./defaults";
 import {
   type ClientAdapter,
   type ClientConfigInput,
   type ClientPlan,
+  type ClientRole,
   GATEWAY_PROVIDER_ID,
   type GatewayModel,
 } from "./types";
@@ -91,6 +92,53 @@ function ompBackupPath(home: string, platform: NodeJS.Platform): string {
 interface OmpPrevious {
   model: string | null;
   configExisted: boolean;
+  /** Role values before the gateway first set them; null means unset. */
+  roles?: Record<string, string | null>;
+}
+
+const OMP_ROLES: readonly ClientRole[] = [
+  { id: "smol", label: "smol: fast utility and subagent work", kind: "model" },
+  { id: "slow", label: "slow: deep reasoning and review", kind: "model" },
+  { id: "plan", label: "plan: Plan mode", kind: "model" },
+  { id: "commit", label: "commit: commit messages", kind: "model" },
+];
+
+function isRoleRecord(
+  value: unknown,
+): value is Record<string, string | null> | undefined {
+  return (
+    value === undefined ||
+    (!!value &&
+      typeof value === "object" &&
+      !Array.isArray(value) &&
+      Object.values(value).every((v) => v === null || typeof v === "string"))
+  );
+}
+
+/** Restore roles the gateway still owns; user-changed roles are left alone. */
+function restoreOmpRoles(
+  doc: ReturnType<typeof parseDocument>,
+  roles: Record<string, string | null> | undefined,
+): boolean {
+  let changed = false;
+  for (const [id, value] of Object.entries(roles ?? {})) {
+    const now = doc.getIn(["modelRoles", id]);
+    const owned =
+      now === undefined ||
+      now === null ||
+      (typeof now === "string" && now.startsWith(`${GATEWAY_PROVIDER_ID}/`));
+    if (!owned) {
+      continue;
+    }
+    if (value !== null) {
+      doc.setIn(["modelRoles", id], value);
+      changed = true;
+    } else if (now !== undefined) {
+      doc.deleteIn(["modelRoles", id]);
+      changed = true;
+    }
+  }
+  return changed;
 }
 
 function ompPrevious(text: string | undefined): OmpPrevious | undefined {
@@ -101,14 +149,17 @@ function ompPrevious(text: string | undefined): OmpPrevious | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("omp gateway default backup is invalid.");
   }
-  const { model, configExisted } = value as Record<string, unknown>;
+  const { model, configExisted, roles } = value as Record<string, unknown>;
   if (
     (model !== null && typeof model !== "string") ||
-    typeof configExisted !== "boolean"
+    typeof configExisted !== "boolean" ||
+    !isRoleRecord(roles)
   ) {
     throw new Error("omp gateway default backup is invalid.");
   }
-  return { model, configExisted };
+  return roles === undefined
+    ? { model, configExisted }
+    : { model, configExisted, roles };
 }
 
 export const ompAdapter: ClientAdapter = {
@@ -119,6 +170,16 @@ export const ompAdapter: ClientAdapter = {
     "omp lists models from GET <gateway>/v1/models; project or session model roles can override the global default.",
   detectPaths(home, platform) {
     return [ompDir(home, platform)];
+  },
+  roles: OMP_ROLES,
+  roleValues(input, files) {
+    const doc = parseDocument(files[ompConfigTarget(input, files)] ?? "");
+    return Object.fromEntries(
+      OMP_ROLES.map(({ id }) => {
+        const value = doc.getIn(["modelRoles", id]);
+        return [id, typeof value === "string" ? value : undefined];
+      }),
+    );
   },
   configPaths(home, platform) {
     const { yml, yaml } = ompPaths(home, platform);
@@ -207,9 +268,38 @@ export const ompAdapter: ClientAdapter = {
       ["modelRoles", "default"],
       `${GATEWAY_PROVIDER_ID}/${input.defaultModel}`,
     );
+    const savedRoles = { ...(previous?.roles ?? {}) };
+    const roleSummary: string[] = [];
+    for (const [id, model] of roleChoices(
+      input,
+      OMP_ROLES.map((role) => role.id),
+    )) {
+      const current = configDoc.getIn(["modelRoles", id]);
+      if (
+        current !== undefined &&
+        current !== null &&
+        typeof current !== "string"
+      ) {
+        throw new Error(
+          `Cannot safely save omp's previous ${id} role in ${config}.`,
+        );
+      }
+      if (!Object.hasOwn(savedRoles, id)) {
+        savedRoles[id] = typeof current === "string" ? current : null;
+      }
+      if (model === null) {
+        configDoc.deleteIn(["modelRoles", id]);
+        roleSummary.push(`Remove omp's modelRoles.${id} in ${config}.`);
+      } else {
+        configDoc.setIn(["modelRoles", id], `${GATEWAY_PROVIDER_ID}/${model}`);
+        roleSummary.push(
+          `Set omp's modelRoles.${id} to ${GATEWAY_PROVIDER_ID}/${model} in ${config}.`,
+        );
+      }
+    }
     const configAfter = configDoc.toString();
     const refresh = previous !== undefined && !gatewayModel;
-    const backupAfter =
+    let backupAfter: string | undefined =
       gatewayModel && previous === undefined
         ? undefined // Legacy gateway selection: the earlier default is unknown.
         : backupBefore === undefined || refresh
@@ -224,6 +314,14 @@ export const ompAdapter: ClientAdapter = {
               2,
             ) + "\n"
           : backupBefore;
+    if (Object.keys(savedRoles).length > 0) {
+      const base: object =
+        backupAfter === undefined
+          ? { model: null, configExisted: configBefore !== undefined }
+          : (JSON.parse(backupAfter) as object);
+      backupAfter =
+        JSON.stringify({ ...base, roles: savedRoles }, null, 2) + "\n";
+    }
     return {
       changes: [
         ...change(backup, backupBefore, backupAfter),
@@ -233,6 +331,7 @@ export const ompAdapter: ClientAdapter = {
       summary: [
         `Add provider "${GATEWAY_PROVIDER_ID}" to ${target} (models discovered from ${baseUrl(input)}/models).`,
         `Set omp's global modelRoles.default to ${GATEWAY_PROVIDER_ID}/${input.defaultModel} in ${config}.`,
+        ...roleSummary,
       ],
       afterApply: "Restart omp to use the selected default in new sessions.",
     };
@@ -304,24 +403,22 @@ export const ompAdapter: ClientAdapter = {
         );
       }
       const current = configDoc.getIn(["modelRoles", "default"]);
-      if (
+      const defaultOwned =
         typeof current === "string" &&
-        current.startsWith(`${GATEWAY_PROVIDER_ID}/`)
-      ) {
+        current.startsWith(`${GATEWAY_PROVIDER_ID}/`);
+      if (defaultOwned) {
         if (previous.model === null) {
           configDoc.deleteIn(["modelRoles", "default"]);
-          const roles = configDoc.getIn(["modelRoles"], true);
-          if (isMap(roles) && roles.items.length === 0) {
-            configDoc.deleteIn(["modelRoles"]);
-          }
         } else {
           configDoc.setIn(["modelRoles", "default"], previous.model);
         }
       }
-      if (
-        typeof current === "string" &&
-        current.startsWith(`${GATEWAY_PROVIDER_ID}/`)
-      ) {
+      const rolesRestored = restoreOmpRoles(configDoc, previous.roles);
+      const remaining = configDoc.getIn(["modelRoles"], true);
+      if (isMap(remaining) && remaining.items.length === 0) {
+        configDoc.deleteIn(["modelRoles"]);
+      }
+      if (defaultOwned || rolesRestored) {
         configAfter = configDoc.toString();
         if (
           !previous.configExisted &&
@@ -399,6 +496,8 @@ interface PiPrevious {
   provider: string | null;
   model: string | null;
   configExisted: boolean;
+  /** defaultThinkingLevel before the gateway first set it; null means unset. */
+  thinkingLevel?: string | null;
 }
 
 function piPrevious(text: string | undefined): PiPrevious | undefined {
@@ -409,17 +508,23 @@ function piPrevious(text: string | undefined): PiPrevious | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("Pi gateway default backup is invalid.");
   }
-  const { provider, model, configExisted } = value as Record<string, unknown>;
-  if (
-    !(
-      (provider === null || typeof provider === "string") &&
-      (model === null || typeof model === "string") &&
-      typeof configExisted === "boolean"
-    )
-  ) {
+  const { provider, model, configExisted, thinkingLevel } = value as Record<
+    string,
+    unknown
+  >;
+  if (!(
+    (provider === null || typeof provider === "string") &&
+    (model === null || typeof model === "string") &&
+    typeof configExisted === "boolean" &&
+    (thinkingLevel === undefined ||
+      thinkingLevel === null ||
+      typeof thinkingLevel === "string")
+  )) {
     throw new Error("Pi gateway default backup is invalid.");
   }
-  return { provider, model, configExisted };
+  return thinkingLevel === undefined
+    ? { provider, model, configExisted }
+    : { provider, model, configExisted, thinkingLevel };
 }
 
 const FORMAT: FormattingOptions = { insertSpaces: true, tabSize: 2, eol: "\n" };
@@ -463,6 +568,15 @@ function edit(
   );
 }
 
+const PI_ROLES: readonly ClientRole[] = [
+  {
+    id: "thinking",
+    label: "Default thinking level",
+    kind: "level",
+    levels: ["off", "minimal", "low", "medium", "high", "xhigh", "max"],
+  },
+];
+
 export const piAdapter: ClientAdapter = {
   id: "pi",
   label: "Pi coding agent",
@@ -471,6 +585,17 @@ export const piAdapter: ClientAdapter = {
     "pi has no model discovery for custom providers; re-run to refresh the model list.",
   detectPaths(home, platform) {
     return [pathApi(platform).join(home, ".pi", "agent")];
+  },
+  roles: PI_ROLES,
+  roleValues(input, files) {
+    const settings = piSettingsPath(input.home, input.platform);
+    const text = files[settings];
+    const root = text?.trim() ? parseJsonc(text, settings) : {};
+    const level =
+      root && typeof root === "object"
+        ? (root as Record<string, unknown>).defaultThinkingLevel
+        : undefined;
+    return { thinking: typeof level === "string" ? level : undefined };
   },
   configPaths(home, platform) {
     return [
@@ -532,7 +657,7 @@ export const piAdapter: ClientAdapter = {
       );
     }
     const refresh = previous !== undefined && !gatewaySelected;
-    const backupText =
+    let backupText: string | undefined =
       gatewaySelected && previous === undefined
         ? undefined // Legacy gateway selection: the earlier default is unknown.
         : existingBackup === undefined || refresh
@@ -550,6 +675,37 @@ export const piAdapter: ClientAdapter = {
           : existingBackup;
     settingsText = edit(settingsText, ["defaultProvider"], GATEWAY_PROVIDER_ID);
     settingsText = edit(settingsText, ["defaultModel"], input.defaultModel);
+    const thinking = roleChoices(input, ["thinking"])[0]?.[1];
+    let savedThinking = previous?.thinkingLevel;
+    if (thinking !== undefined) {
+      const current = original.defaultThinkingLevel;
+      if (current !== undefined && typeof current !== "string") {
+        throw new Error(
+          `Cannot safely save Pi's previous thinking level in ${settings}.`,
+        );
+      }
+      if (savedThinking === undefined) {
+        savedThinking = typeof current === "string" ? current : null;
+      }
+      settingsText = edit(
+        settingsText,
+        ["defaultThinkingLevel"],
+        thinking ?? undefined,
+      );
+    }
+    if (savedThinking !== undefined) {
+      const base: object =
+        backupText === undefined
+          ? {
+              provider: null,
+              model: null,
+              configExisted: settingsBefore !== undefined,
+            }
+          : (JSON.parse(backupText) as object);
+      backupText =
+        JSON.stringify({ ...base, thinkingLevel: savedThinking }, null, 2) +
+        "\n";
+    }
     return {
       changes: [
         ...change(backup, existingBackup, backupText),
@@ -559,6 +715,13 @@ export const piAdapter: ClientAdapter = {
       summary: [
         `Write provider "${GATEWAY_PROVIDER_ID}" with ${models.length} model(s) to ${target}.`,
         `Set Pi's defaultProvider and defaultModel in ${settings}.`,
+        ...(thinking === undefined
+          ? []
+          : [
+              thinking === null
+                ? `Remove Pi's defaultThinkingLevel in ${settings}.`
+                : `Set Pi's defaultThinkingLevel to ${thinking} in ${settings}.`,
+            ]),
       ],
       afterApply: "Restart Pi to use the selected default in new sessions.",
     };
@@ -623,6 +786,13 @@ export const piAdapter: ClientAdapter = {
           previous.provider ?? undefined,
         );
         updated = edit(updated, ["defaultModel"], previous.model ?? undefined);
+      }
+      if (previous.thinkingLevel !== undefined) {
+        updated = edit(
+          updated,
+          ["defaultThinkingLevel"],
+          previous.thinkingLevel ?? undefined,
+        );
       }
       settingsAfter =
         !previous.configExisted &&

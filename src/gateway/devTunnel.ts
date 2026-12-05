@@ -587,8 +587,8 @@ export function sanitizeHostName(hostname: string): string {
 
 export function clientSetupText(hostname: string, url: string): string {
   return [
-    `Name: ${sanitizeHostName(hostname)}`,
-    `URL: ${url}`,
-    "Run 'Agent Gateway: Manage Remote Gateways' on the client and pick 'Add remote gateway'.",
+    `Suggested name: ${sanitizeHostName(hostname)}`,
+    `OpenAI-compatible base URL: ${url}`,
+    "Use this URL and the gateway API key in an OpenAI-compatible client. To add it as an upstream in Agent Gateway, choose 'Manage Remote APIs' > 'Add remote API'.",
   ].join("\n");
 }

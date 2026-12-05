@@ -29,5 +29,6 @@ export const DISCOVERY_LABELS: Record<ClientAdapter["discovery"], string> = {
   auto: "auto discovery",
   static: "writes model list",
   single: "single model",
-  manual: "manual steps",
+  manual: "manual setup",
+  session: "session launch",
 };

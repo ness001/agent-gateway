@@ -94,7 +94,7 @@ its own entries. Oh My Pi sets global `modelRoles.default`, Pi sets global
 sets `model.provider` and `model.default`. Each writes an
 `agent-gateway-default.json` file beside its config to record the prior default
 for removal. Project, session, and command-line selections can override global
-values. Antigravity and Cursor still need manual model selection.
+values. Antigravity uses a session launcher; Cursor still needs manual model selection.
 
 Codex configuration sets `model_catalog_url` inside
 `[model_providers.agent-gateway]` to the gateway's `/v1/models` endpoint and
@@ -247,7 +247,7 @@ Every response has `request-id` and `x-request-id` headers with the same
 value, and error bodies carry it as `request_id`. The gateway creates IDs like
 `req_<24 characters>`. A caller-supplied `request-id`, `x-request-id` or
 `X-Client-Request-Id` (letters, digits, `.`, `_`, `:`, `-`, up to 64
-characters) is reused, and requests forwarded to a remote gateway keep the
+characters) is reused, and requests forwarded to a remote API keep the
 same ID.
 
 Error statuses follow each API: 400 invalid request, 403 model access not

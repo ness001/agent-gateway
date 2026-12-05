@@ -14,6 +14,7 @@ import {
   clientConfigState,
   runClientConfiguration,
 } from "../../commands/clients";
+import { previewText } from "../../commands/previewDocuments";
 import type { Gateway } from "../../gateway/gateway";
 
 suite("shared client defaults", () => {
@@ -61,6 +62,100 @@ suite("shared client defaults", () => {
       }),
       "up to date",
     );
+  });
+
+  test("Antigravity launch button bypasses the persistent configure flow", async () => {
+    const adapters = ALL_CLIENT_ADAPTERS as ClientAdapter[];
+    const originalAdapters = [...adapters];
+    const createQuickPick = vscode.window.createQuickPick;
+    const quickPick = vscode.window.showQuickPick;
+    const warning = vscode.window.showWarningMessage;
+    const inputBox = vscode.window.showInputBox;
+    const writes: unknown[] = [];
+    let launches = 0;
+    let showModelPicker = false;
+    const accept = new vscode.EventEmitter<void>();
+    const hide = new vscode.EventEmitter<void>();
+    const button = new vscode.EventEmitter<unknown>();
+    adapters.splice(0, adapters.length, {
+      id: "antigravity",
+      label: "Antigravity CLI",
+      discovery: "session",
+      detectPaths: () => [],
+      configPaths: () => [],
+      plan: () => ({ changes: [], summary: [] }),
+      unplan: () => ({ changes: [], summary: [] }),
+    });
+    Object.assign(vscode.window, {
+      createQuickPick: () => ({
+        items: [] as (vscode.QuickPickItem & {
+          adapter: ClientAdapter;
+          picked: boolean;
+        })[],
+        selectedItems: [] as (vscode.QuickPickItem & {
+          adapter: ClientAdapter;
+          picked: boolean;
+        })[],
+        onDidAccept: accept.event,
+        onDidHide: hide.event,
+        onDidTriggerItemButton: button.event,
+        show() {
+          const item = this.items[0];
+          assert.ok(
+            item.buttons?.some(
+              (b) => b.tooltip === "Configure and launch (session)",
+            ),
+          );
+          assert.equal(item.picked, false);
+          button.fire({ item, button: item.buttons![0] });
+        },
+        hide() {
+          hide.fire();
+        },
+        dispose() {},
+      }),
+      showQuickPick: async () => {
+        showModelPicker = true;
+        return undefined;
+      },
+      showWarningMessage: async () => undefined,
+      showInputBox: async () => "secret",
+    });
+    try {
+      await runClientConfiguration(
+        {
+          secrets: { get: async () => undefined },
+          globalState: {
+            get: () => undefined,
+            update: async (...args: unknown[]) => writes.push(args),
+          },
+        } as unknown as vscode.ExtensionContext,
+        {
+          port: 24444,
+          nativeModels: () =>
+            models.map((model) => ({ ...model, supportedReasoningLevels: [] })),
+        } as unknown as Gateway,
+        "configure",
+        async () => {
+          launches++;
+        },
+      );
+      await Promise.resolve();
+      assert.equal(launches, 1);
+      assert.equal(showModelPicker, false);
+      assert.deepEqual(writes, []);
+    } finally {
+      adapters.splice(0, adapters.length, ...originalAdapters);
+      Object.assign(vscode.window, {
+        createQuickPick,
+        showQuickPick: quickPick,
+        showWarningMessage: warning,
+        showInputBox: inputBox,
+      });
+      accept.dispose();
+      hide.dispose();
+      button.dispose();
+    }
   });
 
   test("preview button opens redacted diffs without selecting a model or saving state", async () => {
@@ -113,17 +208,14 @@ suite("shared client defaults", () => {
         throw new Error("Preview must not open model picker");
       },
     });
-    Object.assign(vscode.workspace, {
-      openTextDocument: async ({ content }: { content: string }) => {
-        documents.push(content);
-        return {
-          uri: vscode.Uri.parse(`untitled:preview-${documents.length}`),
-        };
-      },
-    });
+    const schemes: string[] = [];
     Object.assign(vscode.commands, {
-      executeCommand: async (id: string) => {
+      executeCommand: async (id: string, ...args: unknown[]) => {
         commands.push(id);
+        for (const uri of args.slice(0, 2) as vscode.Uri[]) {
+          schemes.push(uri.scheme);
+          documents.push(previewText(uri) ?? "");
+        }
         hide.fire();
       },
     });
@@ -147,6 +239,7 @@ suite("shared client defaults", () => {
       );
       assert.deepEqual(commands, ["vscode.diff"]);
       assert.equal(documents.length, 2);
+      assert.ok(schemes.every((scheme) => scheme !== "untitled"));
       assert.ok(
         documents.every(
           (text) => text.includes("<redacted>") && !text.includes("secret"),

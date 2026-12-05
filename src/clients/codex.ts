@@ -3,12 +3,13 @@
 import * as path from "path";
 
 import { selectedContextWindow } from "./contextWindow";
-import { CLIENT_DEFAULTS } from "./defaults";
+import { CLIENT_DEFAULTS, roleChoices } from "./defaults";
 import { gatewayApiKey, gatewayV1Url } from "./defaults";
 import {
   ClientAdapter,
   ClientConfigInput,
   ClientPlan,
+  ClientRole,
   GATEWAY_PROVIDER_ID,
   GATEWAY_PROVIDER_NAME,
 } from "./types";
@@ -26,6 +27,21 @@ const PROXY_FEATURE = "respect_system_proxy";
 const FEATURES_HEADER_RE =
   /^\s*\[\s*(?:features|"features"|'features')\s*\]\s*(#.*)?$/;
 const TOP_KEYS = ["model_provider", "model"] as const;
+const ROLE_MARKER = "# agent-gateway previous role:";
+/** ClientRole.id -> top-level config key. */
+const ROLE_KEYS: Record<string, string> = {
+  effort: "model_reasoning_effort",
+  review: "review_model",
+};
+const CODEX_ROLES: readonly ClientRole[] = [
+  {
+    id: "effort",
+    label: "Reasoning effort (model_reasoning_effort)",
+    kind: "level",
+    levels: ["minimal", "low", "medium", "high", "xhigh"],
+  },
+  { id: "review", label: "Review model (/review)", kind: "model" },
+];
 
 function codexConfigPath(home: string, platform: NodeJS.Platform): string {
   const p = platform === "win32" ? path.win32 : path.posix;
@@ -238,6 +254,13 @@ function readMarker(p: Parsed): Record<string, string> | undefined {
             result[PROVIDER_CATALOG_KEY] = trimmed
               .slice(PROVIDER_CATALOG_MARKER.length)
               .trim();
+          } else if (trimmed.startsWith(ROLE_MARKER)) {
+            const role = /^(model_reasoning_effort|review_model)=(.*)$/.exec(
+              trimmed.slice(ROLE_MARKER.length).trim(),
+            );
+            if (role) {
+              result[role[1]] = role[2];
+            }
           } else if (trimmed.startsWith(FEATURE_MARKER)) {
             const feature =
               /^(api_key_model_discovery|respect_system_proxy)=(.*)$/.exec(
@@ -285,6 +308,9 @@ function buildTable(
     ...[DISCOVERY_FEATURE, PROXY_FEATURE]
       .filter((key) => `features.${key}` in marker)
       .map((key) => `${FEATURE_MARKER} ${key}=${marker[`features.${key}`]}`),
+    ...Object.values(ROLE_KEYS)
+      .filter((key) => key in marker)
+      .map((key) => `${ROLE_MARKER} ${key}=${marker[key]}`),
     `name = ${tomlString(GATEWAY_PROVIDER_NAME)}`,
     `base_url = ${tomlString(gatewayV1Url(input))}`,
     `${CATALOG_KEY} = ${tomlString(`${gatewayV1Url(input)}/models`)}`,
@@ -361,6 +387,14 @@ function planCodex(
     }
   }
 
+  const roles = roleChoices(input, Object.keys(ROLE_KEYS));
+  for (const [id] of roles) {
+    const key = ROLE_KEYS[id];
+    if (!(key in marker)) {
+      marker[key] = findTopKey(p, key)?.raw ?? UNSET;
+    }
+  }
+
   // 1. Upsert the provider table.
   const tableLines = buildTable(input, marker);
   let lines = p.lines.slice();
@@ -389,6 +423,9 @@ function planCodex(
     model_provider: tomlString(GATEWAY_PROVIDER_ID),
     model: tomlString(input.defaultModel),
   };
+  for (const [id, value] of roles) {
+    values[ROLE_KEYS[id]] = value === null ? UNSET : tomlString(value);
+  }
   if (capacity !== undefined) {
     values[CONTEXT_KEY] = String(capacity);
   } else if (CONTEXT_KEY in marker) {
@@ -419,6 +456,13 @@ function planCodex(
   summary.push(
     `Set model_provider = "${GATEWAY_PROVIDER_ID}" and model = "${input.defaultModel}" (previous: model_provider=${marker.model_provider}, model=${marker.model})`,
   );
+  for (const [id, value] of roles) {
+    summary.push(
+      value === null
+        ? `Remove ${ROLE_KEYS[id]}`
+        : `Set ${ROLE_KEYS[id]} = "${value}"`,
+    );
+  }
   summary.push(
     `Authenticate with experimental_bearer_token (${input.apiKey ? "gateway API key" : "placeholder; gateway has no key"})`,
   );
@@ -493,6 +537,9 @@ function unplanCodex(
     const keys = [
       ...TOP_KEYS,
       ...(marker && CONTEXT_KEY in marker ? [CONTEXT_KEY] : []),
+      ...Object.values(ROLE_KEYS).filter(
+        (key) => marker !== undefined && key in marker,
+      ),
     ];
     for (const key of keys) {
       const found = findTopKey(p, key);
@@ -652,6 +699,16 @@ export const codexAdapter: ClientAdapter = {
     (platform === "win32" ? path.win32 : path.posix).join(home, ".codex"),
   ],
   configPaths: (home, platform) => [codexConfigPath(home, platform)],
+  roles: CODEX_ROLES,
+  roleValues(input, files) {
+    const p = parse(files[codexConfigPath(input.home, input.platform)] ?? "");
+    return Object.fromEntries(
+      CODEX_ROLES.map(({ id }) => {
+        const found = findTopKey(p, ROLE_KEYS[id]);
+        return [id, found ? unquote(found.raw) : undefined];
+      }),
+    );
+  },
   plan: planCodex,
   unplan: unplanCodex,
 };

@@ -1,7 +1,8 @@
-import * as assert from "assert";
+import * as assert from "node:assert/strict";
 
 import { antigravityAdapter } from "../../clients/antigravity";
-import { ClientConfigInput, PLACEHOLDER_API_KEY } from "../../clients/types";
+import type { ClientConfigInput } from "../../clients/types";
+import { clientItemDescription } from "../../commands/clients";
 
 const SETTINGS = "C:\\Users\\me\\.gemini\\antigravity-cli\\settings.json";
 
@@ -26,68 +27,48 @@ function input(over: Partial<ClientConfigInput> = {}): ClientConfigInput {
 }
 
 suite("antigravity adapter", () => {
-  test("creates settings.json with the Gemini provider", () => {
-    const p = antigravityAdapter.plan(input(), {});
-    assert.strictEqual(p.changes.length, 1);
-    assert.strictEqual(p.changes[0].path, SETTINGS);
-    assert.deepStrictEqual(JSON.parse(p.changes[0].after!), {
+  test("configuration plan leaves saved settings and keys untouched", () => {
+    const before = JSON.stringify({
+      model: "GPT-5.6 Luna",
       modelProvider: "gemini",
+      trustedWorkspaces: ["/w"],
+      customModelsConfig: {
+        customModels: {
+          userModel: { modelName: "gemini-api://user-model", label: "Mine" },
+        },
+      },
     });
-    assert.ok(
-      p.clipboard!.includes(
-        "setx GOOGLE_GEMINI_BASE_URL http://127.0.0.1:24444",
-      ),
+    const plan = antigravityAdapter.plan(input({ apiKey: "sensitive-key" }), {
+      [SETTINGS]: before,
+    });
+    assert.deepEqual(plan.changes, []);
+    assert.match(plan.summary[0], /Launch Antigravity CLI/);
+    assert.doesNotMatch(
+      JSON.stringify(plan),
+      /sensitive-key|local-gateway-client/,
     );
-    assert.ok(
-      p.clipboard!.includes(`setx GEMINI_API_KEY ${PLACEHOLDER_API_KEY}`),
-    );
-  });
-
-  test("keeps comments and other settings, and is idempotent", () => {
-    const before =
-      '{\n  // mine\n  "trustedWorkspaces": ["/w"],\n  "modelProvider": "google",\n}\n';
-    const p = antigravityAdapter.plan(input(), { [SETTINGS]: before });
-    const after = p.changes[0].after!;
-    assert.ok(after.includes("// mine"));
-    assert.ok(after.includes('"trustedWorkspaces"'));
-    assert.ok(after.includes('"modelProvider": "gemini"'));
-    assert.deepStrictEqual(
-      antigravityAdapter.plan(input(), { [SETTINGS]: after }).changes,
+    assert.deepEqual(
+      antigravityAdapter.unplan(input(), { [SETTINGS]: before }).changes,
       [],
     );
+    assert.deepEqual(JSON.parse(before).model, "GPT-5.6 Luna");
+    assert.equal(
+      JSON.parse(before).customModelsConfig.customModels.userModel.label,
+      "Mine",
+    );
   });
 
-  test("unplan removes only modelProvider", () => {
-    const before =
-      '{\n  // mine\n  "verbosity": "low",\n  "modelProvider": "gemini"\n}\n';
-    const u = antigravityAdapter.unplan(input(), { [SETTINGS]: before });
-    const after = u.changes[0].after!;
-    assert.ok(after.includes("// mine"));
-    assert.ok(after.includes('"verbosity": "low"'));
-    assert.ok(!after.includes("modelProvider"));
-    assert.deepStrictEqual(
-      antigravityAdapter.unplan(input(), { [SETTINGS]: after }).changes,
+  test("declares session launch without reading or writing persisted settings", () => {
+    assert.equal(antigravityAdapter.discovery, "session");
+    assert.match(
+      clientItemDescription(false, "session", "session launch available"),
+      /Launch and verify/,
+    );
+    assert.deepEqual(
+      antigravityAdapter.configPaths(input().home, input().platform),
       [],
     );
-    assert.deepStrictEqual(antigravityAdapter.unplan(input(), {}).changes, []);
-  });
-
-  test("uses export on POSIX and does not leak the key", () => {
-    const p = antigravityAdapter.plan(
-      input({ home: "/home/me", platform: "linux", apiKey: "secret" }),
-      {},
-    );
-    assert.strictEqual(
-      p.changes[0].path,
-      "/home/me/.gemini/antigravity-cli/settings.json",
-    );
-    assert.ok(p.clipboard!.includes("export GOOGLE_GEMINI_BASE_URL="));
-    assert.ok(!JSON.stringify(p).includes("secret"));
-  });
-
-  test("rejects invalid JSON", () => {
-    assert.throws(() =>
-      antigravityAdapter.plan(input(), { [SETTINGS]: "{ nope" }),
-    );
+    assert.deepEqual(antigravityAdapter.plan(input(), {}).changes, []);
+    assert.deepEqual(antigravityAdapter.unplan(input(), {}).changes, []);
   });
 });

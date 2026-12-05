@@ -100,7 +100,7 @@ export class GatewayStatusProvider
       ),
       row(
         "remotes",
-        "Remote gateways",
+        "Remote APIs",
         `${h.remotes.filter((r) => r.status === "ready").length} ready / ${h.remotes.length} configured`,
         "remote",
         "remotes",

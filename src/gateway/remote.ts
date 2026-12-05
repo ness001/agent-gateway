@@ -152,21 +152,21 @@ function parseModelList(body: unknown): ModelInfo[] {
 
 function statusHint(status: number): string {
   if (status === 401) {
-    return "the remote gateway requires an API key; set one for this remote.";
+    return "the remote API requires an API key; set one for this remote.";
   }
   if (status === 403) {
     return "the API key for this remote is invalid.";
   }
   if (status === 404) {
-    return `tunnel missing or ${NOT_SUPPORTED}`;
+    return `check the API URL or tunnel; ${NOT_SUPPORTED}`;
   }
   if (status === 502 || status === 503 || status === 504) {
-    return "the tunnel host or remote gateway is not serving; check devtunnel host and VS Code on that machine.";
+    return "the remote API or its tunnel is unavailable; check the API service and any tunnel host.";
   }
   if (status >= 300 && status < 400) {
-    return "the URL redirects; use the gateway origin directly.";
+    return "the URL redirects; use the API origin directly.";
   }
-  return "check the remote gateway.";
+  return "check the remote API.";
 }
 
 function timeoutError(timeoutMs: number): DiscoveryError {
@@ -187,7 +187,7 @@ function networkReason(error: unknown): string {
     case "EHOSTUNREACH":
     case "ENETUNREACH":
     case "UND_ERR_SOCKET":
-      return "The connection was refused or unreachable; check that the remote gateway is running.";
+      return "The connection was refused or unreachable; check that the remote API is running.";
     case "ETIMEDOUT":
     case "UND_ERR_CONNECT_TIMEOUT":
       return "The connection timed out.";
