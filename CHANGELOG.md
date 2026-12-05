@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.2](https://github.com/ness001/agent-gateway/compare/v0.22.1...v0.22.2) (2026-12-05)
+
+
+### Bug Fixes
+
+* **test:** add braces flagged by the curly lint rule ([#76](https://github.com/ness001/agent-gateway/issues/76)) ([6dc1f03](https://github.com/ness001/agent-gateway/commit/6dc1f03c69b072a3befd172c50a2cfd8e5880b92))
+
 ## [0.22.1](https://github.com/ness001/agent-gateway/compare/v0.22.0...v0.22.1) (2026-12-05)
 
 
