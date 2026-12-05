@@ -20,6 +20,11 @@ export interface ClientConfigInput {
   models: GatewayModel[];
   /** Model the user picked as the client's default. */
   defaultModel: string;
+  /**
+   * Role choices for this adapter, keyed by ClientRole.id: a value sets the
+   * role, null removes it, and an absent key leaves it unchanged.
+   */
+  roles?: Record<string, string | null>;
   /** Absolute path of the user's home directory. */
   home: string;
   platform: NodeJS.Platform;
@@ -47,13 +52,29 @@ export interface ClientPlan {
   afterApply?: string;
 }
 
+/** A built-in model role or reasoning setting besides the main model. */
+export interface ClientRole {
+  id: string;
+  label: string;
+  /** "model" offers gateway models; "level" offers the listed values. */
+  kind: "model" | "level";
+  levels?: readonly string[];
+}
+
 export interface ClientAdapter {
   id: string;
   label: string;
-  /** "auto" = client lists models from /v1/models; "static" = list written into config; "single" = one model; "manual". */
-  discovery: "auto" | "static" | "single" | "manual";
+  /** "auto" = client lists models; "static" = config writes a list; "single" = one model; "manual" = UI setup; "session" = launch-only config. */
+  discovery: "auto" | "static" | "single" | "manual" | "session";
   /** Notes about behaviour that is documented but not verified live. */
   caveat?: string;
+  /** Built-in roles that Configure Coding Agents can set. */
+  roles?: readonly ClientRole[];
+  /** Current role values keyed by ClientRole.id, shown in the role picker. */
+  roleValues?(
+    input: ClientConfigInput,
+    files: Record<string, string | undefined>,
+  ): Record<string, string | undefined>;
   /** Config paths whose existence suggests the client is installed. */
   detectPaths(home: string, platform: NodeJS.Platform): string[];
   /** Files the plan reads (so the caller can load them). */

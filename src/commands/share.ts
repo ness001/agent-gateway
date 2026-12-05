@@ -487,7 +487,7 @@ async function startSharing(
     );
     void vscode.window
       .showInformationMessage(
-        `Dev tunnel: Connected (${connection.state.modelCount} models). API base URL: ${baseUrl}. Run this command again to stop sharing.`,
+        `Dev tunnel: Connected (${connection.state.modelCount} models). OpenAI-compatible URL: ${baseUrl}. Rerun to stop.`,
         "Copy URL",
         "Copy client setup",
       )

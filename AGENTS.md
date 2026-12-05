@@ -6,6 +6,11 @@ For release, publish, or version-tag requests, read
 Preserve unrelated changes and active user sessions; use an isolated worktree
 when another task is editing the same checkout.
 
+## API terminology
+
+Describe Dev Tunnel sharing as exposing an OpenAI-compatible URL, and remote
+APIs as upstreams the gateway consumes. A shared URL can also be an upstream.
+
 ## Status and command consistency
 
 Keep sidebar status rows, the Status menu, and Command Palette actions aligned.

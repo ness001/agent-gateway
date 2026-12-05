@@ -157,7 +157,7 @@ const ACTIONS: [StatusAction, string, string?][] = [
   ["showLog", "$(output) Open output log"],
   ["logLevel", "$(settings-gear) Set log level"],
   ["setApiKey", "$(key) Set gateway API key"],
-  ["remotes", "$(remote) Manage remote gateways"],
+  ["remotes", "$(remote) Manage remote APIs"],
   ["share", "$(radio-tower) Share gateway via dev tunnel"],
   ["webSearch", "$(search) Set web search engine"],
   ["clients", "$(gear) Configure coding agents"],

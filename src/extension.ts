@@ -3,6 +3,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import * as vscode from "vscode";
 
+import { launchAntigravity } from "./commands/antigravity";
 import { runClientConfiguration } from "./commands/clients";
 import { setFallbackModel } from "./commands/fallback";
 import { changeLogLevel } from "./commands/logLevel";
@@ -135,7 +136,9 @@ export function activate(context: vscode.ExtensionContext): Gateway {
       setFallbackModel(gw),
     ),
     vscode.commands.registerCommand(`${CMD}.configureClients`, () =>
-      runClientConfiguration(context, gw),
+      runClientConfiguration(context, gw, undefined, () =>
+        launchAntigravity(context, gw),
+      ),
     ),
     vscode.commands.registerCommand(`${CMD}.setWebSearchEngine`, () =>
       setWebSearchEngine(context),

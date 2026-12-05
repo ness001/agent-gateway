@@ -50,6 +50,11 @@ suite("commands/status dispatch", () => {
     const executeCommand = vscode.commands.executeCommand;
     const calls: string[] = [];
     try {
+      assert.deepEqual(
+        STATUS_GROUPS.find((group) => group.id === "agentSetup")?.actions,
+        ["clients", "fallbackModel", "webSearch"],
+      );
+      assert.equal("launchAntigravity" in STATUS_COMMANDS, false);
       Object.assign(vscode.commands, {
         executeCommand: async (id: string) => calls.push(id),
       });

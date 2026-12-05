@@ -43,6 +43,14 @@ export const CLIENT_DEFAULTS = {
   kilo: { npm: "@ai-sdk/openai-compatible" },
 } as const;
 
+/** Role choices among the adapter's role IDs; absent roles stay unchanged. */
+export function roleChoices(
+  input: ClientConfigInput,
+  ids: readonly string[],
+): [string, string | null][] {
+  return Object.entries(input.roles ?? {}).filter(([id]) => ids.includes(id));
+}
+
 /** The picker and status checks must resolve the same shared target. */
 export function sharedDefaultModel(
   models: GatewayModel[],

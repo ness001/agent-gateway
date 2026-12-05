@@ -32,15 +32,16 @@ export interface RemoteListItem {
   url?: string;
 }
 
-/** Items for Manage Remote Gateways: "Add" first, then each configured remote with its state. */
+/** Items for Manage Remote APIs: "Add" first, then each configured remote with its state. */
 export function remoteListItems(
   configured: { name: string; url: string }[],
   states: RemoteState[],
 ): RemoteListItem[] {
   return [
     {
-      label: "$(add) Add remote gateway...",
-      detail: "Use another machine's shared gateway (e.g. a dev tunnel URL)",
+      label: "$(add) Add remote API...",
+      detail:
+        "Use an OpenAI-compatible API URL, including a shared dev tunnel URL",
     },
     ...configured.map((r) => ({
       label: r.name,
@@ -80,12 +81,12 @@ export async function setRemoteApiKey(
 ): Promise<void> {
   const names = gw.remoteNames();
   if (names.length === 0) {
-    void vscode.window.showWarningMessage("No remote gateways are configured.");
+    void vscode.window.showWarningMessage("No remote APIs are configured.");
     return;
   }
   const name =
     target ??
-    (await vscode.window.showQuickPick(names, { title: "Remote gateway" }));
+    (await vscode.window.showQuickPick(names, { title: "Remote API" }));
   if (!name) {
     return;
   }
@@ -181,7 +182,7 @@ export async function manageRemoteUpstreams(
     .inspect<unknown[]>("remoteUpstreams")?.globalValue;
   const picked = await vscode.window.showQuickPick(
     remoteListItems(configuredRemotes(current), gw.health().remotes),
-    { title: "Manage Remote Gateways" },
+    { title: "Manage Remote APIs" },
   );
   if (!picked) {
     return;
@@ -197,7 +198,7 @@ export async function manageRemoteUpstreams(
       { label: "$(link) Change URL", id: "url" },
       { label: "$(trash) Remove", id: "remove" },
     ],
-    { title: `Remote gateway '${name}' (${url})` },
+    { title: `Remote API '${name}' (${url})` },
   );
   switch (action?.id) {
     case "test":
@@ -224,7 +225,7 @@ export async function addRemoteUpstream(
   const current = config.inspect<unknown[]>("remoteUpstreams")?.globalValue;
   const existing = configuredRemoteNames(current);
   const rawUrl = await vscode.window.showInputBox({
-    title: "Add Remote Gateway (1/3)",
+    title: "Add Remote API (1/3)",
     prompt:
       "Remote API base URL, e.g. a shared dev tunnel URL or http://127.0.0.1:4143/v1",
     ignoreFocusOut: true,
@@ -242,7 +243,7 @@ export async function addRemoteUpstream(
   }
   const url = parsed.url;
   const name = await vscode.window.showInputBox({
-    title: "Add Remote Gateway (2/3)",
+    title: "Add Remote API (2/3)",
     prompt: "Name (models appear as <name>--<modelId>)",
     value: deriveRemoteName(url),
     ignoreFocusOut: true,
@@ -262,7 +263,7 @@ export async function addRemoteUpstream(
     }
   }
   const apiKey = await vscode.window.showInputBox({
-    title: "Add Remote Gateway (3/3)",
+    title: "Add Remote API (3/3)",
     prompt: "API key of the remote (leave empty if none)",
     password: true,
     ignoreFocusOut: true,
@@ -319,7 +320,7 @@ export async function removeRemoteUpstream(
   const names = configuredRemoteNames(current);
   if (names.length === 0) {
     void vscode.window.showWarningMessage(
-      "No remote gateways are configured in user settings.",
+      "No remote APIs are configured in user settings.",
     );
     return;
   }
@@ -327,7 +328,7 @@ export async function removeRemoteUpstream(
     target && names.includes(target)
       ? target
       : await vscode.window.showQuickPick(names, {
-          title: "Remove remote gateway",
+          title: "Remove remote API",
         });
   if (!name) {
     return;

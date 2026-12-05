@@ -60,14 +60,14 @@ export type RemoteFailureCategory =
   | "network error";
 
 const HINTS: Record<RemoteFailureCategory, string> = {
-  "connection refused": "Check that devtunnel host is running on that machine.",
-  "connection reset": "Check that devtunnel host is running on that machine.",
+  "connection refused": "Check that the remote API and any tunnel are running.",
+  "connection reset": "Check that the remote API and any tunnel are running.",
   "DNS lookup failed": "Check the remote URL in the gateway settings.",
   "TLS error": "Check the remote URL and its certificate.",
   timeout:
-    "The remote did not respond in time; check the tunnel and that machine's gateway.",
+    "The remote API did not respond in time; check the API and any tunnel.",
   aborted: "The request was cancelled.",
-  "network error": "Check the remote URL and that the tunnel is running.",
+  "network error": "Check the remote API URL and any tunnel.",
 };
 
 function errorCodes(error: unknown): string[] {
