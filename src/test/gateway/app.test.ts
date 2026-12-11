@@ -3,7 +3,7 @@ import * as http from "node:http";
 import type { AddressInfo } from "node:net";
 
 import { type GatewayAppDeps, createGatewayApp } from "../../gateway/app";
-import { buildRegistry } from "../../gateway/catalog";
+import { buildRegistry, encodeAnthropicRouteId } from "../../gateway/catalog";
 import { discoverRemote } from "../../gateway/remote";
 import { ALL_OPERATIONS, type ModelInfo } from "../../gateway/types";
 
@@ -94,6 +94,29 @@ suite("Gateway app", () => {
       await app.fetch(get("/v1/models?client_version=0.1"))
     ).json();
     assert.ok(Array.isArray(codex.models));
+    const anthropicRes = await app.fetch(
+      get("/v1/models", { "anthropic-version": "2023-06-01" }),
+    );
+    const anthropic = await anthropicRes.json();
+    const anthropicIds = anthropic.data.map((m: { id: string }) => m.id);
+    const encodedGpt5 = encodeAnthropicRouteId("gpt-5");
+    const encodedRemote = encodeAnthropicRouteId("box--gpt-5-remote");
+    assert.ok(anthropicIds.includes("claude-sonnet-4.5"));
+    assert.ok(anthropicIds.includes(encodedGpt5));
+    assert.ok(anthropicIds.includes(encodedRemote));
+    assert.ok(!anthropicIds.some((id: string) => id.startsWith("gateway-claude-")));
+    assert.ok(
+      anthropic.data.every(
+        (m: { anthropic_family_tier?: string }) =>
+          typeof m.anthropic_family_tier === "string",
+      ),
+    );
+    // Encoded Anthropic route IDs resolve back to the underlying model on POST /v1/messages.
+    const routed = await app.fetch(
+      post("/v1/messages", { model: encodedGpt5, messages: [] }),
+    );
+    assert.strictEqual(routed.status, 200);
+    assert.strictEqual(routed.headers.get("x-agent-gateway-model"), "gpt-5");
   });
 
   test("advertises explicit aliases with real metadata and routes streams and tools to the original model", async () => {

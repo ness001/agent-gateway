@@ -116,7 +116,7 @@ a GitHub release with the VSIX attached. It publishes to the VS Code Marketplace
 repository secret is set, and to Open VSX when `OVSX_PAT` is set; each publish
 step is skipped when its secret is missing.
 
-Claude Code users: project skills in `.claude/skills/` (add-coding-agent, fix-client-contract-break, dev-loop, live-verify, release, docs-style).
+Claude Code users: project skills in `.claude/skills/` (add-coding-agent, configure-claude-desktop, fix-client-contract-break, dev-loop, live-verify, release, docs-style).
 
 ## Client contract checks
 
