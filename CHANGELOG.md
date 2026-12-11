@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Bug Fixes
+
+* Advertise image support to clients that discover models through the gateway.
+
 ## [0.22.2](https://github.com/ness001/agent-gateway/compare/v0.22.1...v0.22.2) (2026-12-05)
 
 
