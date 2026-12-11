@@ -100,7 +100,7 @@ and type **Agent Gateway**.
 | Cline (CLI)              | Adds an OpenAI Compatible provider and makes it active; switch models with `cline -m <model>`. The Cline VS Code extension is set up by hand.                                                                   |
 | DeepSeek Harness (`dsh`) | Adds the gateway with its model list and makes your chosen model the default; removing it restores the previous default.                                                                                        |
 | Cursor                   | Manual setup only; see [Cursor manual setup](#cursor-manual-setup).                                                                                                                                             |
-| Claude Desktop           | Manual setup only; see #claude-desktop-setup.                                                                                                                                                                   |
+| Claude Desktop           | Manual setup only; see [Claude Desktop setup](#claude-desktop-setup).                                                                                                                                           |
 | Any other agent          | Use the OpenAI, Anthropic or Gemini base URL; see [manual setup](docs/reference.md#manual-client-setup).                                                                                                        |
 
 Each changed file is backed up next to itself as
@@ -164,7 +164,7 @@ including GPT, Gemini and Grok models. Models with a large context window
 offer the 1M-context option. If your organization sets a model list in
 Claude Desktop policy, Claude Desktop shows only that list; ask your admin to
 remove it. Technical details are in the
-docs/reference.md#anthropic-discovery-claude-desktop-3p.
+[reference](docs/reference.md#anthropic-discovery-claude-desktop-3p).
 
 ## Commands
 
