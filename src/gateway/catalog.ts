@@ -60,6 +60,58 @@ export function buildRegistry(
   return registry;
 }
 
+export type AnthropicFamilyTier = "opus" | "sonnet" | "haiku" | "fable";
+
+/** Prefix for reversible Claude-compatible route IDs used during Anthropic discovery. */
+export const ANTHROPIC_ROUTE_PREFIX = "claude-gw-";
+
+const ANTHROPIC_ACCEPTED_ID = /claude|opus|sonnet|haiku|fable|mythos|anthropic/i;
+const ANTHROPIC_BLOCKED_ID =
+  /ark-code|astron|command-r|deepseek|doubao|gemini|gemma|glm|gpt|grok|hermes|hy3|kimi|lfm|\bling\b|llama|longcat|mimo|minimax|mistral|mixtral|moonshot|nemotron|openai|phi-|qianfan|qwen|tc-code|\bunic\b|yi-|stepfun|step-3|seed-|bytedance|hunyuan|granite|amazon\.nova|nova-|devstral|ministral|ernie|codex|arcee|trinity|abab|phi\d|\bk2\.|\bm2\.|jamba|arctic|solar|mercury|zamba|kat-coder|\bds-|dpsk/i;
+
+export function needsAnthropicRouteId(id: string): boolean {
+  return !ANTHROPIC_ACCEPTED_ID.test(id) || ANTHROPIC_BLOCKED_ID.test(id);
+}
+
+/**
+ * Encodes a non-Anthropic model ID into a reversible `claude-gw-<hex>` ID so
+ * Anthropic-only model pickers (such as Claude Desktop 3P) accept and display it.
+ * Uses lowercase hex so the encoded ID never matches non-Anthropic vendor regexes.
+ */
+export function encodeAnthropicRouteId(id: string): string {
+  return ANTHROPIC_ROUTE_PREFIX + Buffer.from(id, "utf8").toString("hex");
+}
+
+/** Minimum usable input window (tokens) to advertise `supports_1m: true` to Anthropic discovery. */
+export const ANTHROPIC_1M_CONTEXT_THRESHOLD = 800_000;
+
+export function decodeAnthropicRouteId(id: string): string | undefined {
+  const base = id.replace(/\[1m\]$/i, "");
+  if (!base.startsWith(ANTHROPIC_ROUTE_PREFIX)) {
+    return undefined;
+  }
+  const hex = base.slice(ANTHROPIC_ROUTE_PREFIX.length);
+  if (hex.length === 0 || hex.length % 2 !== 0 || !/^[0-9a-f]+$/.test(hex)) {
+    return undefined;
+  }
+  const decoded = Buffer.from(hex, "hex").toString("utf8");
+  return decoded.length > 0 ? decoded : undefined;
+}
+
+export function inferAnthropicFamilyTier(id: string): AnthropicFamilyTier {
+  const lower = id.toLowerCase();
+  if (lower.includes("opus")) {
+    return "opus";
+  }
+  if (lower.includes("fable")) {
+    return "fable";
+  }
+  if (lower.includes("haiku")) {
+    return "haiku";
+  }
+  return "sonnet";
+}
+
 export interface ModelsResponse {
   data: {
     type: "model";
@@ -73,6 +125,9 @@ export interface ModelsResponse {
     agent_gateway?: ModelInfo;
     context_length?: number;
     context_window?: number;
+    max_input_tokens?: number;
+    supports_1m?: boolean;
+    anthropic_family_tier?: AnthropicFamilyTier;
   }[];
   object: "list";
   has_more: false;
@@ -82,23 +137,57 @@ export interface ModelsResponse {
 
 const MODEL_CREATED_SECONDS = Date.parse(MODEL_CREATED_AT) / 1000;
 
+const isInternalUtilityModel = (id: string): boolean =>
+  id.startsWith("copilot-utility") || id.startsWith("copilot-dictation");
+
 export function createModelsResponse(
-  reg: (ModelInfo & { remote?: string })[],
+  reg: (ModelInfo & {
+    remote?: string;
+    isAlias?: boolean;
+    upstreamModelId?: string;
+  })[],
   peer = false,
+  anthropicDiscovery = false,
 ): ModelsResponse {
-  const data = reg.map((e) => ({
-    type: "model" as const,
-    id: e.id,
-    display_name: e.displayName,
-    created_at: MODEL_CREATED_AT,
-    object: "model" as const,
-    owned_by: e.remote ?? "copilot",
-    created: MODEL_CREATED_SECONDS,
-    ...(peer ? { agent_gateway: e } : {}),
-    ...(e.contextWindow !== null
-      ? { context_length: e.contextWindow, context_window: e.contextWindow }
-      : {}),
-  }));
+  const entries = anthropicDiscovery
+    ? reg.filter(
+        (e) =>
+          !e.isAlias && !isInternalUtilityModel(e.upstreamModelId ?? e.id),
+      )
+    : reg;
+  const data = entries.map((e) => {
+    const advertisedId =
+      anthropicDiscovery && needsAnthropicRouteId(e.id)
+        ? encodeAnthropicRouteId(e.id)
+        : e.id;
+    return {
+      type: "model" as const,
+      id: advertisedId,
+      display_name: e.displayName,
+      created_at: MODEL_CREATED_AT,
+      object: "model" as const,
+      owned_by: e.remote ?? "copilot",
+      created: MODEL_CREATED_SECONDS,
+      ...(peer ? { agent_gateway: e } : {}),
+      ...(e.contextWindow !== null
+        ? {
+            context_length: e.contextWindow,
+            context_window: e.contextWindow,
+            ...(anthropicDiscovery
+              ? {
+                  max_input_tokens: e.contextWindow,
+                  ...(e.contextWindow >= ANTHROPIC_1M_CONTEXT_THRESHOLD
+                    ? { supports_1m: true }
+                    : {}),
+                }
+              : {}),
+          }
+        : {}),
+      ...(anthropicDiscovery
+        ? { anthropic_family_tier: inferAnthropicFamilyTier(e.id) }
+        : {}),
+    };
+  });
   return {
     object: "list",
     data,
@@ -138,8 +227,7 @@ export function createCodexModelsResponse(reg: CatalogEntry[]): {
   const filtered = reg.filter(
     (e) =>
       !e.isAlias &&
-      !e.upstreamModelId.startsWith("copilot-utility") &&
-      !e.upstreamModelId.startsWith("copilot-dictation") &&
+      !isInternalUtilityModel(e.upstreamModelId) &&
       e.supportsToolCalling !== false &&
       e.operations.includes("openai.responses"),
   );

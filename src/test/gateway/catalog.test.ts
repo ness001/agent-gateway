@@ -4,6 +4,8 @@ import {
   buildRegistry,
   createCodexModelsResponse,
   createModelsResponse,
+  decodeAnthropicRouteId,
+  encodeAnthropicRouteId,
   summarizeModels,
 } from "../../gateway/catalog";
 import { toModelInfo } from "../../gateway/discovery";
@@ -143,6 +145,40 @@ suite("Gateway catalogue", () => {
       const item = createModelsResponse(reg).data[0];
       assert.strictEqual(item.owned_by, "box");
       assert.strictEqual("context_length" in item, false);
+    });
+
+    test("anthropicDiscovery omits generated aliases and internal utility models, encodes non-Anthropic IDs, and adds anthropic_family_tier and max_input_tokens", () => {
+      const reg = buildRegistry(
+        [
+          m("gpt-6.1-terra", { name: "GPT-6.1 Terra", maxInputTokens: 935793 }),
+          m("claude-opus-5", { name: "Claude Opus 5" }),
+          m("claude-haiku-5", { name: "Claude Haiku 5" }),
+          m("claude-fable-5", { name: "Claude Fable 5" }),
+          m("copilot-utility-small", { name: "GPT-4o mini" }),
+          m("copilot-dictation-cleanup-luna", { name: "GPT-5.6 Luna" }),
+        ],
+        [],
+      );
+      const r = createModelsResponse(reg, false, true);
+      const encodedTerra = encodeAnthropicRouteId("gpt-6.1-terra");
+      assert.deepStrictEqual(
+        r.data.map((e) => [e.id, e.anthropic_family_tier]),
+        [
+          [encodedTerra, "sonnet"],
+          ["claude-opus-5", "opus"],
+          ["claude-haiku-5", "haiku"],
+          ["claude-fable-5", "fable"],
+        ],
+      );
+      assert.strictEqual(decodeAnthropicRouteId(encodedTerra), "gpt-6.1-terra");
+      assert.strictEqual(
+        decodeAnthropicRouteId(`${encodedTerra}[1m]`),
+        "gpt-6.1-terra",
+      );
+      assert.strictEqual(r.data[0].display_name, "GPT-6.1 Terra");
+      assert.strictEqual(r.data[0].max_input_tokens, 935793);
+      assert.strictEqual(r.data[0].supports_1m, true);
+      assert.strictEqual(r.data[1].supports_1m, undefined);
     });
   });
 

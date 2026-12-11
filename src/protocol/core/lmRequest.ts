@@ -21,6 +21,9 @@ export const REASONING_EFFORT_OPTION_KEY = "reasoningEffort";
 /** `modelOptions` key for the output limit. */
 export const MAX_TOKENS_OPTION_KEY = "max_tokens";
 
+/** Minimum `max_output_tokens` accepted by Copilot's OpenAI/Responses models. */
+export const MIN_LM_MAX_TOKENS = 16;
+
 /** Fixed justification string. */
 export const LM_JUSTIFICATION =
   "Agent Gateway forwards a request from a local coding agent.";
@@ -304,7 +307,12 @@ export function buildModelOptions(
     mo[opts.cacheKeyOption ?? CACHE_ID_OPTION_KEY] = req.cacheKey;
   }
   if (req.maxOutputTokens !== undefined) {
-    mo[MAX_TOKENS_OPTION_KEY] = req.maxOutputTokens;
+    // OpenAI/Responses models behind Copilot reject max_output_tokens < 16
+    // (e.g. Claude Desktop model-switch probes send max_tokens: 1).
+    mo[MAX_TOKENS_OPTION_KEY] = Math.max(
+      req.maxOutputTokens,
+      MIN_LM_MAX_TOKENS,
+    );
   }
   return mo;
 }
