@@ -16,7 +16,9 @@ if [ -n "$extra" ]; then
 fi
 
 # Waits for a successful CI run on <sha>; dispatches one on <ref> if none
-# passed yet. Failed jobs are rerun once, since timing tests can be flaky.
+# passed yet. Only the run dispatched here is tracked: pull_request runs of a
+# bot-created PR wait for approval and cannot be rerun. Failed jobs are rerun
+# once, since timing tests can be flaky.
 ci_passed() {
   local sha=$1 ref=$2 since id result retried=0
   result="$(gh run list --repo "$repo" --workflow ci.yml --commit "$sha" \
@@ -27,11 +29,12 @@ ci_passed() {
   for _ in $(seq 1 150); do
     sleep 20
     read -r id result < <(gh run list --repo "$repo" --workflow ci.yml --commit "$sha" \
-      --json databaseId,createdAt,status,conclusion \
-      -q "[.[] | select(.createdAt >= \"$since\")][0] | \"\(.databaseId) \(if .status == \"completed\" then .conclusion else \"running\" end)\"")
+      --json databaseId,createdAt,status,conclusion,event \
+      -q "[.[] | select(.createdAt >= \"$since\" and .event == \"workflow_dispatch\")][0] | \"\(.databaseId) \(if .status == \"completed\" then .conclusion else \"running\" end)\"")
     case "$result" in
       success) return 0 ;;
-      running | "") ;;
+      # Not listed yet, or held for approval (approve_and_wait handles that).
+      running | action_required | "") ;;
       *)
         if [ "$retried" -eq 0 ]; then
           retried=1
