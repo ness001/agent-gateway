@@ -17,6 +17,9 @@ The gateway listens on `http://127.0.0.1:24444` (loopback only; change it with
 | Model list              | `GET /v1/models`                                                                        |
 | Health                  | `GET /health`                                                                           |
 
+Model list entries include `input_modalities` from the discovered model
+capabilities, so clients can identify models that accept images.
+
 Streaming, tool calls, reasoning, images and token usage are supported on every
 API. OpenAI Responses also accepts Codex's `namespace`, freeform `custom`,
 client `tool_search` and `additional_tools` inputs. Built-in tools that cannot

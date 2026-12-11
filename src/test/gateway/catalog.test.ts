@@ -118,6 +118,7 @@ suite("Gateway catalogue", () => {
         created: Date.parse("2026-08-14T00:00:00Z") / 1000,
         object: "model",
         owned_by: "copilot",
+        input_modalities: ["text"],
         ...(reg[0].contextWindow !== null
           ? {
               context_length: reg[0].contextWindow,
@@ -143,6 +144,26 @@ suite("Gateway catalogue", () => {
       const item = createModelsResponse(reg).data[0];
       assert.strictEqual(item.owned_by, "box");
       assert.strictEqual("context_length" in item, false);
+    });
+
+    test("advertises image capabilities for local, remote, and alias models", () => {
+      const vision = m("vision", {
+        capabilities: { supportsImageToText: true },
+      });
+      const reg = buildRegistry([vision, m("text")], [
+        { name: "box", models: [vision] },
+      ]);
+      const data = createModelsResponse(reg).data;
+      for (const id of ["vision", "box--vision", "gateway-claude-vision"]) {
+        assert.deepStrictEqual(
+          data.find((entry) => entry.id === id)?.input_modalities,
+          ["text", "image"],
+        );
+      }
+      assert.deepStrictEqual(
+        data.find((entry) => entry.id === "text")?.input_modalities,
+        ["text"],
+      );
     });
   });
 
