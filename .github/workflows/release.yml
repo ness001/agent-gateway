@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # Tests are not rerun here: a tag is released only if CI passed on
-      # that exact commit (Windows, Linux and macOS).
+      # that exact commit (Windows and Linux).
       - name: Require a passing CI run for this commit
         env:
           GH_TOKEN: ${{ github.token }}
