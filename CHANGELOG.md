@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.1](https://github.com/ness001/agent-gateway/compare/v0.23.0...v0.23.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* preserve prompt caching across gateway routes ([#83](https://github.com/ness001/agent-gateway/issues/83)) ([f6ea8e6](https://github.com/ness001/agent-gateway/commit/f6ea8e6820aaeb866301c6473038072d908ba62a))
+
 ## [0.23.0](https://github.com/ness001/agent-gateway/compare/v0.22.2...v0.23.0) (2026-12-11)
 
 
