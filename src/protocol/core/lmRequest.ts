@@ -9,11 +9,10 @@ import type {
 } from "./types";
 
 /**
- * `modelOptions` key carrying the prompt-cache conversation id. The exact key
- * Copilot honours is not documented, so it lives in this one constant and can
- * be overridden per call via `BuildOptions.cacheKeyOption`.
+ * Copilot's `modelOptions` key carrying the prompt-cache conversation id.
+ * Keep the spelling aligned with `src/utils/chatModels.ts`.
  */
-export const CACHE_ID_OPTION_KEY = "conversationId";
+export const CACHE_ID_OPTION_KEY = "_conversationId";
 
 /** `modelOptions` key for reasoning effort. */
 export const REASONING_EFFORT_OPTION_KEY = "reasoningEffort";
@@ -67,6 +66,8 @@ export interface BuildOptions {
   model?: EffortInfo;
   /** Override of {@link CACHE_ID_OPTION_KEY}. */
   cacheKeyOption?: string;
+  /** Emit OpenAI wire fields for the remote Chat Completions adapter. */
+  forwardOpenAiCache?: boolean;
 }
 
 export interface LmToolLike {
@@ -293,7 +294,10 @@ export function effortSupported(
 }
 
 export function buildModelOptions(
-  req: Pick<CoreRequest, "reasoningEffort" | "cacheKey" | "maxOutputTokens">,
+  req: Pick<
+    CoreRequest,
+    "reasoningEffort" | "cacheKey" | "maxOutputTokens" | "openAiCache"
+  >,
   opts: BuildOptions = {},
 ): Record<string, unknown> {
   const mo: Record<string, unknown> = {};
@@ -303,7 +307,9 @@ export function buildModelOptions(
   ) {
     mo[REASONING_EFFORT_OPTION_KEY] = req.reasoningEffort;
   }
-  if (req.cacheKey) {
+  if (opts.forwardOpenAiCache) {
+    Object.assign(mo, req.openAiCache);
+  } else if (req.cacheKey) {
     mo[opts.cacheKeyOption ?? CACHE_ID_OPTION_KEY] = req.cacheKey;
   }
   if (req.maxOutputTokens !== undefined) {

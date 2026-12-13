@@ -307,6 +307,13 @@ suite("Gateway app", () => {
           top_p: 0.8,
           stop_sequences: ["SECRET STOP"],
           output_config: { effort: "high" },
+          system: [
+            {
+              type: "text",
+              text: "stable prefix",
+              cache_control: { type: "ephemeral", ttl: "1h" },
+            },
+          ],
           tools: [
             { name: "SECRET TOOL", input_schema: {} },
             { type: "web_search_20250305" },

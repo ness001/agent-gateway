@@ -83,6 +83,103 @@ const post = (path: string, body: unknown) =>
   });
 
 suite("Chat Completions translation", () => {
+  for (const [path, input] of [
+    ["/v1/chat/completions", { messages: [{ role: "user", content: "hi" }] }],
+    ["/v1/responses", { input: "hi" }],
+  ] as const) {
+    test(`${path} forwards only explicitly supplied cache fields`, async () => {
+      const { calls, deps } = setup(() =>
+        sse([{ choices: [{ delta: { content: "ok" }, finish_reason: "stop" }] }]),
+      );
+      const fields = { prompt_cache_key: "client-key", prompt_cache_retention: "24h" };
+      for (const cache of [fields, { prompt_cache_retention: "in_memory" }, {}]) {
+        const response = await handle(post(path, { model: "box--m", ...input, ...cache }), deps);
+        assert.strictEqual(response.status, 200);
+        await response.text();
+      }
+
+      assert.strictEqual(calls.length, 3);
+      assert.strictEqual(calls[0].body.prompt_cache_key, fields.prompt_cache_key);
+      assert.strictEqual(calls[0].body.prompt_cache_retention, fields.prompt_cache_retention);
+      assert.strictEqual(calls[1].body.prompt_cache_retention, "in_memory");
+      assert.strictEqual(Object.hasOwn(calls[1].body, "prompt_cache_key"), false);
+      assert.strictEqual(Object.hasOwn(calls[2].body, "prompt_cache_key"), false);
+      assert.strictEqual(Object.hasOwn(calls[2].body, "prompt_cache_retention"), false);
+    });
+  }
+
+  test("Claude breakpoints are not converted into OpenAI cache keys", async () => {
+    const { calls, deps } = setup(() =>
+      sse([{ choices: [{ delta: { content: "ok" }, finish_reason: "stop" }] }]),
+    );
+    const anthropic = await handle(post("/v1/messages", {
+      model: "box--m",
+      max_tokens: 32,
+      system: [{
+        type: "text",
+        text: "prefix",
+        cache_control: { type: "ephemeral", ttl: "1h" },
+      }],
+      messages: [{ role: "user", content: "hi" }],
+    }), deps);
+    assert.strictEqual(anthropic.status, 200, await anthropic.clone().text());
+    await anthropic.text();
+    assert.strictEqual(calls.length, 1);
+    const { body } = calls[0];
+    assert.strictEqual(Object.hasOwn(body, "prompt_cache_key"), false);
+    assert.strictEqual(Object.hasOwn(body, "prompt_cache_retention"), false);
+    assert.ok(!JSON.stringify(body.messages).includes("cache_control"));
+  });
+
+  test("Gemini cachedContent requires native routing and never calls a translated upstream", async () => {
+    const { calls, deps } = setup(() => sse([]));
+    const response = await handle(
+      post("/v1beta/models/box--m:generateContent", {
+        cachedContent: "cachedContents/example",
+        contents: [{ role: "user", parts: [{ text: "hi" }] }],
+      }),
+      deps,
+    );
+    assert.strictEqual(response.status, 400);
+    assert.match(await response.text(), /cachedContent: requires a native Gemini upstream/);
+    assert.strictEqual(calls.length, 0);
+  });
+
+  for (const stream of [false, true]) {
+    test(`Chat usage preserves reported reads and writes (stream=${stream})`, async () => {
+      const usage = {
+        prompt_tokens: 100,
+        completion_tokens: 20,
+        prompt_tokens_details: { cached_tokens: 60 },
+        cache_creation_input_tokens: 5,
+      };
+      const { deps } = setup(() => sse([
+        { choices: [{ delta: { content: "ok" }, finish_reason: "stop" }] },
+        { choices: [], usage },
+      ]));
+      const response = await handle(post("/v1/chat/completions", {
+        model: "box--m",
+        messages: [{ role: "user", content: "hi" }],
+        stream,
+        ...(stream ? { stream_options: { include_usage: true } } : {}),
+      }), deps);
+      assert.strictEqual(response.status, 200, await response.clone().text());
+      const result = stream
+        ? (await response.text()).split("\n")
+            .filter((line) => line.startsWith("data: {"))
+            .map((line) => JSON.parse(line.slice(6)) as Rec)
+            .find((chunk) => chunk.usage)
+        : (await response.json()) as Rec;
+      assert.ok(result?.usage);
+      const actual = result.usage as Rec;
+      assert.strictEqual(actual.prompt_tokens, 100);
+      assert.strictEqual(actual.completion_tokens, 20);
+      assert.strictEqual(actual.total_tokens, 120);
+      assert.deepStrictEqual(actual.prompt_tokens_details, { cached_tokens: 60 });
+      assert.strictEqual(actual.cache_creation_input_tokens, 5);
+    });
+  }
+
   test("Anthropic Messages with tool history round-trips", async () => {
     const { calls, deps } = setup(() => sse(TOOL_TURN));
     const res = await handle(
@@ -218,7 +315,12 @@ suite("Chat Completions translation", () => {
         new Response(
           JSON.stringify({
             choices: [{ message: { role: "assistant", content: "plain" } }],
-            usage: { prompt_tokens: 3, completion_tokens: 1 },
+            usage: {
+              prompt_tokens: 100,
+              completion_tokens: 20,
+              prompt_tokens_details: { cached_tokens: 60 },
+              cache_creation_input_tokens: 5,
+            },
           }),
           { headers: { "content-type": "application/json" } },
         ),
@@ -238,6 +340,11 @@ suite("Chat Completions translation", () => {
         .map((b) => b.text),
       ["plain"],
     );
+    const usage = out.usage as Rec;
+    assert.strictEqual(usage.input_tokens, 35);
+    assert.strictEqual(usage.output_tokens, 20);
+    assert.strictEqual(usage.cache_read_input_tokens, 60);
+    assert.strictEqual(usage.cache_creation_input_tokens, 5);
   });
 
   test("count_tokens is estimated without calling the remote", async () => {
