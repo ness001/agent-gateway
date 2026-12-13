@@ -191,7 +191,11 @@ async function* requestEvents<F>(
   for (let attempt = 0; attempt < 2; attempt++) {
     let started = false;
     try {
-      const lm = buildLmRequest(o.api, current, o.build);
+      const lm = buildLmRequest(o.api, current, {
+        ...o.build,
+        forwardOpenAiCache:
+          "vendor" in o.model && o.model.vendor === "agent-gateway-remote",
+      });
       // VS Code merges this over the provider's saved/default configuration.
       // Without it Copilot can trim to its smaller default despite advertising
       // a larger maxInputTokens, splitting historical tool call/result pairs.

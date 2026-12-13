@@ -327,3 +327,23 @@ Responses, and Gemini requests. Update both gateways for native forwarding.
 Models are listed as `<name>--<model>` and requests are forwarded with the
 remote's API key. A remote that is down is skipped and local models keep
 working.
+
+### Prompt caching across routes
+
+- Same-protocol remote forwarding preserves Claude Messages `cache_control`
+  breakpoints and Gemini `cachedContent` resource names. Select a remote that
+  supports the client's native API to use these features; Gemini cache resources
+  must be available to that upstream.
+- Translation to a Chat Completions upstream forwards explicitly supplied
+  `prompt_cache_key` and `prompt_cache_retention` from OpenAI Chat Completions
+  and Responses requests. Whether the upstream honors either field depends on
+  the provider and model.
+- Claude breakpoints and Gemini cache resources have no equivalent on the
+  translated route and are not converted into OpenAI keys or TTLs. Claude
+  requests with breakpoints still translate. Translated Gemini requests with
+  `cachedContent` return HTTP 400 before calling the upstream, so the model
+  cannot answer with the referenced context missing.
+- The local Copilot route forwards a caller-supplied conversation key when
+  available. This does not carry an OpenAI retention policy, a Claude
+  breakpoint, or a Gemini cached resource. Zero cache counts supplied as
+  compatibility defaults do not establish that the upstream reported a miss.

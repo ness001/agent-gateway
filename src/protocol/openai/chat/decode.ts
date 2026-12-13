@@ -455,8 +455,12 @@ export function decodeChatRequest(
       "reasoning_effort",
     );
   }
-  if (typeof body.prompt_cache_key === "string" && body.prompt_cache_key) {
+  if (typeof body.prompt_cache_key === "string") {
     req.cacheKey = body.prompt_cache_key;
+    req.openAiCache = { prompt_cache_key: body.prompt_cache_key };
+  }
+  if (typeof body.prompt_cache_retention === "string") {
+    (req.openAiCache ??= {}).prompt_cache_retention = body.prompt_cache_retention;
   }
   return req;
 }

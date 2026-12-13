@@ -129,6 +129,31 @@ async function* parts(list: unknown[]): AsyncIterable<unknown> {
 }
 
 suite("protocol/core runTurn", () => {
+  test("sendRequest receives the literal Copilot cache option across turns", async () => {
+    const key = "client-session-1";
+    const model = fakeModel(() => parts([new TextPart("ok")]));
+
+    for (const cacheKey of [key, key, undefined]) {
+      await runTurn({
+        api,
+        model,
+        req: cacheKey === undefined ? req() : req({ cacheKey }),
+        scope: new FakeScope(),
+        encoder,
+        sink: new CollectSink<string>(),
+      });
+
+      assert.ok(model.sent);
+      const options = model.sent.options as {
+        modelOptions: Record<string, unknown>;
+      };
+      const sent = options.modelOptions;
+      assert.strictEqual(Object.hasOwn(sent, "conversationId"), false);
+      assert.strictEqual(Object.hasOwn(sent, "_conversationId"), cacheKey !== undefined);
+      assert.strictEqual(sent._conversationId, cacheKey);
+    }
+  });
+
   test("event order text, toolCall, end, finish with usage", async () => {
     const model = fakeModel(() =>
       parts([

@@ -159,6 +159,11 @@ export function toChatBody(
     stream: true,
     stream_options: { include_usage: true },
   };
+  for (const field of ["prompt_cache_key", "prompt_cache_retention"] as const) {
+    if (typeof mo[field] === "string") {
+      body[field] = mo[field];
+    }
+  }
   if (typeof mo.max_tokens === "number") {
     body.max_tokens = mo.max_tokens;
   }

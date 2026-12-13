@@ -25,6 +25,8 @@ export interface ChatCompletionUsage {
   prompt_tokens: number;
   completion_tokens: number;
   total_tokens: number;
+  /** Upstream-reported cache writes; included in prompt_tokens. */
+  cache_creation_input_tokens?: number;
   prompt_tokens_details: { cached_tokens: number };
   completion_tokens_details: {
     reasoning_tokens: number;
@@ -103,6 +105,9 @@ export function chatUsage(u: NormalizedUsage | undefined): ChatCompletionUsage {
     prompt_tokens_details: {
       cached_tokens: u?.cacheRead ?? 0,
     },
+    ...(u?.cacheWrite !== undefined
+      ? { cache_creation_input_tokens: u.cacheWrite }
+      : {}),
     completion_tokens_details: {
       reasoning_tokens: u?.reasoning ?? 0,
       accepted_prediction_tokens: 0,
