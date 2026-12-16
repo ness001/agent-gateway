@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.0](https://github.com/ness001/agent-gateway/compare/v0.23.2...v0.24.0) (2026-12-16)
+
+
+### Features
+
+* add Claude Desktop setup and bug report rows ([#86](https://github.com/ness001/agent-gateway/issues/86)) ([55e9e84](https://github.com/ness001/agent-gateway/commit/55e9e84587b739552f38c768ab646d814229589e))
+
 ## [0.23.2](https://github.com/ness001/agent-gateway/compare/v0.23.1...v0.23.2) (2026-12-16)
 
 
