@@ -122,6 +122,7 @@ export interface ModelsResponse {
     object: "model";
     owned_by: string;
     created: number;
+    input_modalities: string[];
     agent_gateway?: ModelInfo;
     context_length?: number;
     context_window?: number;
@@ -168,6 +169,7 @@ export function createModelsResponse(
       object: "model" as const,
       owned_by: e.remote ?? "copilot",
       created: MODEL_CREATED_SECONDS,
+      input_modalities: [...e.inputModalities],
       ...(peer ? { agent_gateway: e } : {}),
       ...(e.contextWindow !== null
         ? {

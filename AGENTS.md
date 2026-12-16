@@ -6,6 +6,13 @@ For release, publish, or version-tag requests, read
 Preserve unrelated changes and active user sessions; use an isolated worktree
 when another task is editing the same checkout.
 
+## Push requests
+
+A request to push changes to the remote means complete the sync to remote `main`,
+including creating or reusing a PR and merging it after required checks pass.
+Verify the merge and fast-forward local `main`; report any blocker. If the user
+specifies another target, use that target instead.
+
 ## API terminology
 
 Describe Dev Tunnel sharing as exposing an OpenAI-compatible URL, and remote
