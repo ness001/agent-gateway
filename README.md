@@ -149,7 +149,8 @@ gateway model IDs. Configure Coding Agents does not edit or verify Cursor settin
 
 Claude Desktop can use the gateway as its model source in third-party
 inference mode. **Configure Coding Agents** does not change Claude Desktop,
-so set it up once by hand:
+so set it up once by hand (**Agent Setup** > **Set Up Claude Desktop** or
+**Status** opens this guide):
 
 1. In Claude Desktop, open **Developer** > **Configure Third-Party Inference…**.
 2. Choose **Gateway** and enter your gateway URL (`http://127.0.0.1:24444` by
@@ -177,9 +178,11 @@ All commands are under **Agent Gateway** in the Command Palette.
 | Change Port                  | Moves the gateway to another port and offers to update your agents.             |
 | Set Fallback Model           | Selects an optional local or remote fallback model.                             |
 | Configure Coding Agents      | Sets up, updates or removes the gateway in your agents.                         |
+| Set Up Claude Desktop        | Opens the Claude Desktop setup guide.                                           |
 | Set Web Search Engine        | Chooses the web search engine and its API key.                                  |
 | Share Gateway via Dev Tunnel | Shares your gateway with another machine and manages the gateway API key.       |
 | Manage Remote APIs           | Adds, tests or removes OpenAI-compatible upstream APIs.                         |
+| File a Bug                   | Opens a GitHub bug report pre-filled with version and status details.           |
 
 ## Share models between machines
 
@@ -291,6 +294,8 @@ output panel notes it. Support depends on the tool requested, not just the agent
   panel. Set `agentGateway.logLevel` to `debug` for more detail.
 - **An agent stopped working after changing the port:** run **Configure Coding
   Agents** again.
+- **Still stuck:** choose **File a Bug** in **Diagnostics** or **Status** to
+  open a GitHub issue pre-filled with version and status details.
 
 ### Known issues
 

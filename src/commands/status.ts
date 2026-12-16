@@ -4,12 +4,18 @@ import * as vscode from "vscode";
 import type { Gateway } from "../gateway/gateway";
 import type { HealthSnapshot } from "../gateway/health";
 import { CONFIG_SECTION, type GatewayLogLevel } from "../utils/config";
+import { logger } from "../utils/logger";
 import { remoteStateText } from "./remotes";
 import {
   type DevTunnelSharingState,
   devTunnelSharingState,
   devTunnelSharingText,
 } from "./share";
+
+export const CLAUDE_DESKTOP_DOCS_URL =
+  "https://github.com/ness001/agent-gateway#claude-desktop-setup";
+export const BUG_REPORT_BASE_URL =
+  "https://github.com/ness001/agent-gateway/issues/new";
 
 export type StatusAction =
   | "apiUrls"
@@ -24,7 +30,9 @@ export type StatusAction =
   | "remotes"
   | "share"
   | "webSearch"
-  | "clients";
+  | "clients"
+  | "claudeDesktopDocs"
+  | "reportIssue";
 
 export interface StatusItem {
   label: string;
@@ -106,13 +114,15 @@ export const STATUS_COMMANDS: Record<StatusAction, string> = {
   share: "agentGateway.shareViaDevTunnel",
   webSearch: "agentGateway.setWebSearchEngine",
   clients: "agentGateway.configureClients",
+  claudeDesktopDocs: "agentGateway.openClaudeDesktopDocs",
+  reportIssue: "agentGateway.reportIssue",
 };
 
 export const STATUS_GROUPS = [
   {
     id: "agentSetup",
     label: "Agent Setup",
-    actions: ["clients", "fallbackModel", "webSearch"],
+    actions: ["clients", "claudeDesktopDocs", "fallbackModel", "webSearch"],
   },
   {
     id: "connections",
@@ -122,7 +132,7 @@ export const STATUS_GROUPS = [
   {
     id: "diagnostics",
     label: "Diagnostics",
-    actions: ["showLog", "openErrorLog", "logLevel"],
+    actions: ["showLog", "openErrorLog", "logLevel", "reportIssue"],
   },
 ] as const satisfies readonly {
   id: string;
@@ -161,7 +171,17 @@ const ACTIONS: [StatusAction, string, string?][] = [
   ["share", "$(radio-tower) Share gateway via dev tunnel"],
   ["webSearch", "$(search) Set web search engine"],
   ["clients", "$(gear) Configure coding agents"],
+  ["claudeDesktopDocs", "$(book) Set up Claude Desktop"],
+  ["reportIssue", "$(bug) File a bug"],
 ];
+
+function copilotStatusText(copilot: HealthSnapshot["copilot"]): string {
+  return copilot.installed
+    ? copilot.active
+      ? "Active"
+      : "Installed, inactive"
+    : "Not installed";
+}
 
 /** Items of the Status picker: state, then actions (API URLs in a sub-picker). */
 export function statusItems(
@@ -173,7 +193,7 @@ export function statusItems(
     { label: `Gateway: ${h.status}` },
     { label: `Extension version: ${h.bridgeVersion}` },
     {
-      label: `Copilot Chat: ${h.copilot.installed ? (h.copilot.active ? "Active" : "Installed, inactive") : "Not installed"}`,
+      label: `Copilot Chat: ${copilotStatusText(h.copilot)}`,
     },
     { label: `Listener: ${h.listener.address ?? "Inactive"}` },
     {
@@ -344,4 +364,45 @@ export async function showStatus(
   } else {
     await vscode.commands.executeCommand(STATUS_COMMANDS[picked.action]);
   }
+}
+
+export async function openClaudeDesktopDocs(): Promise<void> {
+  logger.info("Opening Claude Desktop setup documentation.");
+  await vscode.env.openExternal(vscode.Uri.parse(CLAUDE_DESKTOP_DOCS_URL));
+}
+
+export function bugReportUrl(
+  h: Pick<
+    HealthSnapshot,
+    "bridgeVersion" | "vscodeVersion" | "status" | "copilot"
+  >,
+  platform: NodeJS.Platform = process.platform,
+): string {
+  const body = [
+    "## What happened",
+    "",
+    "",
+    "## Steps to reproduce",
+    "",
+    "1. ",
+    "",
+    "## Request ID (optional)",
+    "",
+    "From **Open error log** or **Open output log** (do not paste prompts, paths, URLs or keys):",
+    "",
+    "## Environment",
+    "",
+    `- Agent Gateway: ${h.bridgeVersion}`,
+    `- VS Code: ${h.vscodeVersion}`,
+    `- OS: ${platform}`,
+    `- Gateway status: ${h.status}`,
+    `- Copilot Chat: ${copilotStatusText(h.copilot)}`,
+    "",
+  ].join("\n");
+  return `${BUG_REPORT_BASE_URL}?body=${encodeURIComponent(body)}`;
+}
+
+export async function reportIssue(gw: Gateway): Promise<void> {
+  logger.info("Opening GitHub bug report form.");
+  await vscode.env.openExternal(vscode.Uri.parse(bugReportUrl(gw.health())));
 }

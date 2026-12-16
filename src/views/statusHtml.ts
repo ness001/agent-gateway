@@ -43,6 +43,7 @@ const icons = {
   models: 'M2 5h5v8H2z M9 5h5v8H9z M5 2h6',
   restart: 'M3 5a5 5 0 1 1-1 5 M3 1v4h4',
   clients: 'M3 3h10v8H3z M6 14h4 M8 11v3',
+  claudeDesktop: 'M2 3h4a2 2 0 0 1 2 2v9a2 2 0 0 0-2-2H2z M14 3h-4a2 2 0 0 0-2 2v9a2 2 0 0 1 2-2h4z',
   fallback: 'M2 5h11m-3-3 3 3-3 3 M14 11H3m3-3-3 3 3 3',
   search: 'M10 10l4 4 M11 6a5 5 0 1 1-10 0 5 5 0 0 1 10 0',
   remotes: 'm6 3-4 5 4 5 m4-10 4 5-4 5',
@@ -53,6 +54,7 @@ const icons = {
   output: 'M2 2h12v12H2z M4 5h8 M4 8h6 M4 11h7',
   errors: 'M3 1h7l3 3v11H3z M10 1v4h3',
   logLevel: 'M2 4h12 M2 8h12 M2 12h12 M5 2v4 M11 6v4 M7 10v4',
+  reportIssue: 'M5 6h6v4a3 3 0 0 1-6 0z M6 6V5a2 2 0 0 1 4 0v1 M2 8.5h3 M11 8.5h3 M3 5l2 1.5 M13 5l-2 1.5 M3 12.5l2-1.5 M13 12.5l-2-1.5',
   error: 'M8 3v6 M8 12h.1 M8 1 1 14h14z'
 };
 const states = { Ready: 'm3 8 3 3 7-7', Error: 'M4 4l8 8 M12 4l-8 8', 'Port conflict': 'M8 3v6 M8 12h.1 M8 1 1 14h14z', 'Waiting for Copilot': 'M8 4v4l3 2 M14 8a6 6 0 1 1-12 0 6 6 0 0 1 12 0', Starting: 'M14 8a6 6 0 1 1-6-6', Disabled: 'M3 13 13 3 M14 8a6 6 0 1 1-12 0 6 6 0 0 1 12 0', 'Running in another window': 'M2 3h12v10H2z M2 6h12' };

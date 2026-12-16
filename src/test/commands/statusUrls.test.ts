@@ -9,9 +9,14 @@ import {
   shareViaDevTunnel,
 } from "../../commands/share";
 import {
+  BUG_REPORT_BASE_URL,
+  CLAUDE_DESKTOP_DOCS_URL,
   STATUS_COMMANDS,
   STATUS_GROUPS,
   apiUrlItems,
+  bugReportUrl,
+  openClaudeDesktopDocs,
+  reportIssue,
   showApiUrls,
   showModels,
   showStatus,
@@ -51,8 +56,21 @@ suite("commands/status dispatch", () => {
     const calls: string[] = [];
     try {
       assert.deepEqual(
-        STATUS_GROUPS.find((group) => group.id === "agentSetup")?.actions,
-        ["clients", "fallbackModel", "webSearch"],
+        STATUS_GROUPS.map((group) => [group.id, group.actions]),
+        [
+          [
+            "agentSetup",
+            ["clients", "claudeDesktopDocs", "fallbackModel", "webSearch"],
+          ],
+          [
+            "connections",
+            ["remotes", "share", "setApiKey", "apiUrls", "changePort"],
+          ],
+          [
+            "diagnostics",
+            ["showLog", "openErrorLog", "logLevel", "reportIssue"],
+          ],
+        ],
       );
       assert.equal("launchAntigravity" in STATUS_COMMANDS, false);
       Object.assign(vscode.commands, {
@@ -568,6 +586,140 @@ suite("commands/status API URLs", () => {
         showInformationMessage,
       });
       await vscode.env.clipboard.writeText(clipboard);
+    }
+  });
+});
+
+suite("commands/status external links", () => {
+  test("openClaudeDesktopDocs opens the Claude Desktop setup anchor", async () => {
+    const openExternal = vscode.env.openExternal;
+    const opened: vscode.Uri[] = [];
+    Object.assign(vscode.env, {
+      openExternal: async (target: vscode.Uri) => {
+        opened.push(target);
+        return true;
+      },
+    });
+    try {
+      await openClaudeDesktopDocs();
+      assert.strictEqual(opened.length, 1);
+      assert.strictEqual(opened[0].toString(true), CLAUDE_DESKTOP_DOCS_URL);
+    } finally {
+      Object.assign(vscode.env, { openExternal });
+    }
+  });
+
+  test("bugReportUrl includes only safe environment metadata and reportIssue opens it", async () => {
+    const sensitiveSnapshot: HealthSnapshot = {
+      status: "Waiting for Copilot",
+      bridgeVersion: "0.23.1",
+      buildTime: "2026-12-16T00:00:00Z",
+      listener: { active: true, address: "http://127.0.0.1:29999" },
+      vscodeVersion: "1.140.2",
+      copilot: { installed: true, active: false },
+      modelCount: 7,
+      lastDiscoveryTime: "2026-12-16T00:00:00Z",
+      lastStartupError: "EACCES C:\\Users\\secretuser\\private\\key-12345",
+      remotes: [
+        {
+          name: "corp-box",
+          url: "https://private.internal.example/v1",
+          status: "ready",
+          modelCount: 4,
+        },
+      ],
+      fallbackModel: "corp-box--secret-model",
+      fallbackModelSource: "setting",
+      errors: {
+        counts: { upstream: 1 },
+        recent: [
+          {
+            time: "2026-12-16T00:00:00Z",
+            requestId: "req-secret",
+            protocol: "anthropic",
+            method: "POST",
+            path: "/v1/messages",
+            status: 502,
+            kind: "upstream",
+            model: "corp-box--secret-model",
+            elapsedMs: 12,
+          },
+        ],
+      },
+    };
+    const rawUrl = bugReportUrl(sensitiveSnapshot, "win32");
+    assert.ok(rawUrl.startsWith(`${BUG_REPORT_BASE_URL}?body=`));
+    const parsed = new URL(rawUrl);
+    const body = parsed.searchParams.get("body") ?? "";
+    assert.match(body, /## What happened/);
+    assert.match(body, /## Steps to reproduce/);
+    assert.match(body, /## Request ID \(optional\)/);
+    assert.match(body, /- Agent Gateway: 0\.23\.1/);
+    assert.match(body, /- VS Code: 1\.140\.2/);
+    assert.match(body, /- OS: win32/);
+    assert.match(body, /- Gateway status: Waiting for Copilot/);
+    assert.match(body, /- Copilot Chat: Installed, inactive/);
+    for (const forbidden of [
+      "127.0.0.1:29999",
+      "secretuser",
+      "key-12345",
+      "corp-box",
+      "private.internal.example",
+      "secret-model",
+      "req-secret",
+    ]) {
+      assert.ok(!rawUrl.includes(forbidden), `must not leak ${forbidden}`);
+      assert.ok(!body.includes(forbidden), `body must not leak ${forbidden}`);
+    }
+
+    assert.match(
+      new URL(
+        bugReportUrl(
+          {
+            ...sensitiveSnapshot,
+            copilot: { installed: true, active: true },
+          },
+          "darwin",
+        ),
+      ).searchParams.get("body") ?? "",
+      /- Copilot Chat: Active/,
+    );
+    assert.match(
+      new URL(
+        bugReportUrl(
+          {
+            ...sensitiveSnapshot,
+            copilot: { installed: false, active: false },
+          },
+          "linux",
+        ),
+      ).searchParams.get("body") ?? "",
+      /- Copilot Chat: Not installed/,
+    );
+
+    const openExternal = vscode.env.openExternal;
+    const opened: vscode.Uri[] = [];
+    Object.assign(vscode.env, {
+      openExternal: async (target: vscode.Uri) => {
+        opened.push(target);
+        return true;
+      },
+    });
+    try {
+      await reportIssue({
+        health: () => sensitiveSnapshot,
+      } as unknown as Gateway);
+      assert.strictEqual(opened.length, 1);
+      assert.strictEqual(opened[0].scheme, "https");
+      assert.strictEqual(opened[0].authority, "github.com");
+      assert.strictEqual(opened[0].path, "/ness001/agent-gateway/issues/new");
+      const openedBody = new URL(opened[0].toString(true)).searchParams.get(
+        "body",
+      );
+      assert.ok(openedBody?.includes("- Agent Gateway: 0.23.1"));
+      assert.ok(!openedBody?.includes("corp-box"));
+    } finally {
+      Object.assign(vscode.env, { openExternal });
     }
   });
 });
