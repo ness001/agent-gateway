@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.2](https://github.com/ness001/agent-gateway/compare/v0.23.1...v0.23.2) (2026-12-16)
+
+
+### Bug Fixes
+
+* advertise model input modalities ([#78](https://github.com/ness001/agent-gateway/issues/78)) ([880dbdb](https://github.com/ness001/agent-gateway/commit/880dbdb5d7b1dc7bfd8186d3a6055b97685719e1))
+
 ## [0.23.1](https://github.com/ness001/agent-gateway/compare/v0.23.0...v0.23.1) (2026-12-13)
 
 
