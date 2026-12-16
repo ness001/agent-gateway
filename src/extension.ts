@@ -21,7 +21,9 @@ import {
   stopDevTunnelHosting,
 } from "./commands/share";
 import {
+  openClaudeDesktopDocs,
   openErrorLog,
+  reportIssue,
   showApiUrls,
   showModels,
   showStatus,
@@ -139,6 +141,12 @@ export function activate(context: vscode.ExtensionContext): Gateway {
       runClientConfiguration(context, gw, undefined, () =>
         launchAntigravity(context, gw),
       ),
+    ),
+    vscode.commands.registerCommand(`${CMD}.openClaudeDesktopDocs`, () =>
+      openClaudeDesktopDocs(),
+    ),
+    vscode.commands.registerCommand(`${CMD}.reportIssue`, () =>
+      reportIssue(gw),
     ),
     vscode.commands.registerCommand(`${CMD}.setWebSearchEngine`, () =>
       setWebSearchEngine(context),

@@ -72,6 +72,8 @@ suite("commands/palette", () => {
     "setApiKey",
     "setRemoteApiKey",
     "openErrorLog",
+    "openClaudeDesktopDocs",
+    "reportIssue",
     "addRemoteUpstream",
     "removeRemoteUpstream",
     "unconfigureClients",
@@ -181,6 +183,8 @@ suite("commands/status", () => {
         ["share", "$(radio-tower) Share gateway via dev tunnel"],
         ["webSearch", "$(search) Set web search engine"],
         ["clients", "$(gear) Configure coding agents"],
+        ["claudeDesktopDocs", "$(book) Set up Claude Desktop"],
+        ["reportIssue", "$(bug) File a bug"],
       ],
     );
   });

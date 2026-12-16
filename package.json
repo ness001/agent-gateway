@@ -253,6 +253,16 @@
         "category": "Agent Gateway"
       },
       {
+        "command": "agentGateway.openClaudeDesktopDocs",
+        "title": "Set Up Claude Desktop",
+        "category": "Agent Gateway"
+      },
+      {
+        "command": "agentGateway.reportIssue",
+        "title": "File a Bug",
+        "category": "Agent Gateway"
+      },
+      {
         "command": "agentGateway.setWebSearchEngine",
         "title": "Set Web Search Engine",
         "category": "Agent Gateway"
@@ -361,6 +371,14 @@
         },
         {
           "command": "agentGateway.configureClients",
+          "when": "false"
+        },
+        {
+          "command": "agentGateway.openClaudeDesktopDocs",
+          "when": "false"
+        },
+        {
+          "command": "agentGateway.reportIssue",
           "when": "false"
         },
         {

@@ -136,11 +136,19 @@ export class GatewayStatusProvider
       ),
       row("apiKey", "Set gateway API key", "", "key", "setApiKey"),
       row("clients", "Configure coding agents", "", "gear", "clients"),
+      row(
+        "claudeDesktop",
+        "Set up Claude Desktop",
+        "",
+        "book",
+        "claudeDesktopDocs",
+      ),
       ...(h.lastStartupError
         ? [row("error", "Startup error", h.lastStartupError, "error")]
         : []),
       row("output", "Open output log", "", "output", "showLog"),
       row("errors", "Open error log", "", "file", "openErrorLog"),
+      row("reportIssue", "File a bug", "", "bug", "reportIssue"),
       row("restart", "Restart gateway", "", "debug-restart", "restart"),
       row(
         "copilot",
@@ -156,9 +164,9 @@ export class GatewayStatusProvider
     ];
     const byId = new Map(rows.map((item) => [item.id, item]));
     const groupRows: Record<string, string[]> = {
-      agentSetup: ["clients", "fallback", "search"],
+      agentSetup: ["clients", "claudeDesktop", "fallback", "search"],
       connections: ["remotes", "sharing", "apiKey", "apiUrls", "changePort"],
-      diagnostics: ["output", "errors", "logLevel"],
+      diagnostics: ["output", "errors", "logLevel", "reportIssue"],
     };
     byId.set(
       "changePort",
