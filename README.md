@@ -100,6 +100,7 @@ and type **Agent Gateway**.
 | Cline (CLI)              | Adds an OpenAI Compatible provider and makes it active; switch models with `cline -m <model>`. The Cline VS Code extension is set up by hand.                                                                   |
 | DeepSeek Harness (`dsh`) | Adds the gateway with its model list and makes your chosen model the default; removing it restores the previous default.                                                                                        |
 | Cursor                   | Manual setup only; see [Cursor manual setup](#cursor-manual-setup).                                                                                                                                             |
+| Claude Desktop           | Manual setup only; see [Claude Desktop setup](#claude-desktop-setup).                                                                                                                                           |
 | Any other agent          | Use the OpenAI, Anthropic or Gemini base URL; see [manual setup](docs/reference.md#manual-client-setup).                                                                                                        |
 
 Each changed file is backed up next to itself as
@@ -143,6 +144,27 @@ gateway model IDs. Configure Coding Agents does not edit or verify Cursor settin
 - BYOK currently applies to supported Chat requests. Tab completion and other
   features continue to use Cursor's services; check Cursor's documentation for
   current feature coverage.
+
+### Claude Desktop setup
+
+Claude Desktop can use the gateway as its model source in third-party
+inference mode. **Configure Coding Agents** does not change Claude Desktop,
+so set it up once by hand:
+
+1. In Claude Desktop, open **Developer** > **Configure Third-Party Inference…**.
+2. Choose **Gateway** and enter your gateway URL (`http://127.0.0.1:24444` by
+   default; use your port if you changed it).
+3. Choose a static API key with the **bearer** scheme and enter your gateway
+   API key. If you have not set one, enter any non-empty value.
+4. Leave the model list empty so Claude Desktop discovers every gateway
+   model, then restart Claude Desktop.
+
+All gateway models appear in the model picker with their real names,
+including GPT, Gemini and Grok models. Models with a large context window
+offer the 1M-context option. If your organization sets a model list in
+Claude Desktop policy, Claude Desktop shows only that list; ask your admin to
+remove it. Technical details are in the
+[reference](docs/reference.md#anthropic-discovery-claude-desktop-3p).
 
 ## Commands
 

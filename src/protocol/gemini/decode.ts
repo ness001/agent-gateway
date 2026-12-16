@@ -579,6 +579,12 @@ export function decodeGeminiRequest(
   if (!isObj(body)) {
     throw bad("body", "expected object");
   }
+  if (body.cachedContent !== undefined && body.cachedContent !== null) {
+    throw bad(
+      "cachedContent",
+      "requires a native Gemini upstream; translated routes cannot load cached content",
+    );
+  }
   const decodedTools = decodeTools(body);
   const tools = decodedTools.tools;
   const hosted = hostedFor(decodedTools, ctx.hostedSearch === true, ctx.logger);
@@ -611,10 +617,6 @@ export function decodeGeminiRequest(
   }
   if (gen.reasoningEffort !== undefined) {
     req.reasoningEffort = gen.reasoningEffort;
-  }
-  const cached = body.cachedContent;
-  if (typeof cached === "string" && cached) {
-    req.cacheKey = cached;
   }
   return req;
 }

@@ -1,10 +1,18 @@
 # Changelog
 
-## Unreleased
+## [0.23.1](https://github.com/ness001/agent-gateway/compare/v0.23.0...v0.23.1) (2026-12-13)
+
 
 ### Bug Fixes
 
-* Advertise image support to clients that discover models through the gateway.
+* preserve prompt caching across gateway routes ([#83](https://github.com/ness001/agent-gateway/issues/83)) ([f6ea8e6](https://github.com/ness001/agent-gateway/commit/f6ea8e6820aaeb866301c6473038072d908ba62a))
+
+## [0.23.0](https://github.com/ness001/agent-gateway/compare/v0.22.2...v0.23.0) (2026-12-11)
+
+
+### Features
+
+* list every gateway model in Claude Desktop ([#79](https://github.com/ness001/agent-gateway/issues/79)) ([a7c07de](https://github.com/ness001/agent-gateway/commit/a7c07de4ae2827e3fefb5c685dd92d3f8d98cfb8))
 
 ## [0.22.2](https://github.com/ness001/agent-gateway/compare/v0.22.1...v0.22.2) (2026-12-05)
 

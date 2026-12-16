@@ -392,6 +392,10 @@ export function createGatewayApp(deps: GatewayAppDeps): Hono {
             advertised.push({ ...entry, id, isAlias: true });
           }
         }
+        if (c.req.header("anthropic-version")) {
+          c.header("Vary", "anthropic-version", { append: true });
+          return c.json(createModelsResponse(advertised, false, true));
+        }
         return c.json(createModelsResponse(advertised));
       }
       return c.json(deps.getHealth() as object);

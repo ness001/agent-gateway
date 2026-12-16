@@ -36,7 +36,7 @@ pwsh -NoProfile -File scripts/run-tests.ps1
 This runs, in order: type checks, ESLint, script tests, the test build, the
 bundle and its load check, the Mocha suite inside VS Code (`pnpm test`,
 extensions disabled) and a bundle size report. CI runs the same
-checks on Windows, Linux and macOS.
+checks on Windows and Linux.
 
 ### Live checks
 
@@ -93,8 +93,8 @@ A request flows: `gateway/app.ts` (auth, model resolution) → `protocol/index.t
 ## CI and releases
 
 Every push to `main` and every pull request runs
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) on Ubuntu, Windows and
-macOS, with the same checks as `scripts/run-tests.ps1` (the VS Code tests run
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) on Ubuntu and Windows,
+with the same checks as `scripts/run-tests.ps1` (the VS Code tests run
 under `xvfb-run` on Linux). When all three pass, a production VSIX is uploaded
 as the `agent-gateway-vsix` artifact.
 
@@ -116,7 +116,7 @@ a GitHub release with the VSIX attached. It publishes to the VS Code Marketplace
 repository secret is set, and to Open VSX when `OVSX_PAT` is set; each publish
 step is skipped when its secret is missing.
 
-Claude Code users: project skills in `.claude/skills/` (add-coding-agent, fix-client-contract-break, dev-loop, live-verify, release, docs-style).
+Claude Code users: project skills in `.claude/skills/` (add-coding-agent, configure-claude-desktop, fix-client-contract-break, dev-loop, live-verify, release, docs-style).
 
 ## Client contract checks
 

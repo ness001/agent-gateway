@@ -1,3 +1,4 @@
+import { decodeAnthropicRouteId } from "./catalog";
 import type { CatalogEntry, ProtocolOperation, RemoteState } from "./types";
 
 const isBlank = (s: string): boolean => s.trim() === "";
@@ -111,16 +112,18 @@ export function resolveModel(
   model: string,
   opts: { allowFallback: boolean; remotes?: RemoteState[] } & FallbackOptions,
 ): ResolvedModel | undefined {
-  const candidates = [model];
+  const decoded = decodeAnthropicRouteId(model);
+  const effectiveModel = decoded ?? model;
+  const candidates = [effectiveModel];
   // The "[1m]" suffix is accepted only when that exact route exists.
-  if (!isBlank(model) && !model.endsWith("[1m]")) {
-    candidates.push(model + "[1m]");
+  if (!isBlank(effectiveModel) && !effectiveModel.endsWith("[1m]")) {
+    candidates.push(effectiveModel + "[1m]");
   }
   const direct = firstPresent(reg, candidates);
   if (direct) {
     return { entry: direct, fallback: false };
   }
-  if (direct === null || !opts.allowFallback || isBlank(model)) {
+  if (direct === null || !opts.allowFallback || isBlank(effectiveModel)) {
     return undefined;
   }
   const fallback = resolveFallbackModel(reg, opts)?.entry;
@@ -128,7 +131,7 @@ export function resolveModel(
     ? {
         entry: fallback,
         fallback: true,
-        reason: explainUnknownModel(model, opts.remotes),
+        reason: explainUnknownModel(effectiveModel, opts.remotes),
       }
     : undefined;
 }

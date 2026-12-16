@@ -138,6 +138,47 @@ show every model. **Configure Coding Agents** writes the selected model's
 `gateway-claude-` alias to Claude Code's `ANTHROPIC_MODEL` setting; other
 clients keep the selected model ID. Existing aliases are not prefixed again.
 
+### Anthropic discovery (Claude Desktop 3P)
+
+When `GET /v1/models` includes an `anthropic-version` header (sent by Claude
+Desktop's Third-Party Inference discovery), the gateway returns a tailored model
+list (`Vary: anthropic-version`):
+
+- **Omits `gateway-claude-*` aliases and internal Copilot utility models**
+  (`copilot-utility*`, `copilot-dictation*`) so each model appears once without
+  duplicate **More models** entries.
+- **Adds `anthropic_family_tier`, `max_input_tokens`, and `supports_1m`:**
+  Every entry receives an `anthropic_family_tier` (`opus`, `fable`, `haiku`, or
+  `sonnet` by default) and `max_input_tokens`. Claude Desktop only compares
+  `max_input_tokens` against `1,000,000` (and otherwise defaults to 200k), so
+  models with a usable input window of at least `800,000` tokens (such as
+  Copilot's ~870k–980k models after output-budget subtraction) also advertise
+  `supports_1m: true` to enable the 1M-context toggle.
+- **Reversibly encodes non-Anthropic model IDs** as `claude-gw-<utf8-hex>` while
+  preserving the original `display_name`. Claude Desktop applies a second
+  provider-level ID filter in both its model picker and session validation that
+  drops any model ID containing non-Anthropic vendor tokens (such as `gpt`,
+  `gemini`, `grok`, or `codex`) or lacking an Anthropic family token, regardless
+  of `anthropic_family_tier`. Lowercase hex contains only `0-9a-f`, so encoded
+  IDs pass the check without altering what the user sees.
+- **Decodes on inference:** `resolveModel` decodes `claude-gw-<utf8-hex>` (and
+  its `[1m]` suffix when Claude Desktop's 1M toggle is enabled) back to the
+  underlying local or remote model ID on incoming requests.
+- **Clamps tiny output-limit probes:** When switching models, Claude Desktop
+  probes `POST /v1/messages` with `max_tokens: 1`. Copilot's OpenAI/Responses
+  models require `max_output_tokens >= 16` and reject `1` with HTTP 400, so
+  `buildModelOptions` clamps `max_tokens` to at least `16` before calling the
+  Copilot LM API.
+
+On Windows (MSIX), Claude Desktop stores 3P data under `%LOCALAPPDATA%\Claude-3p\`
+and reads managed policy overrides from `HKCU\SOFTWARE\Policies\Claude` (which
+is owned by `BUILTIN\Administrators` and overrides local `configLibrary`
+entries). If `inferenceModels` is set in policy, Claude Desktop skips live
+`/v1/models` discovery; removing `inferenceModels` enables dynamic discovery.
+Local `configLibrary\<uuid>.json` entries seal API keys with Electron
+`safeStorage` (Windows DPAPI / macOS Keychain) and should be configured through
+**Developer -> Configure Third-Party Inference…** rather than edited by hand.
+
 For Claude Code, configuration always sets `CLAUDE_CODE_MAX_OUTPUT_TOKENS`
 to `128000`, overriding an existing value. The original value is saved for
 restoration when removing the gateway. This is a requested output budget, not a
@@ -289,3 +330,23 @@ Responses, and Gemini requests. Update both gateways for native forwarding.
 Models are listed as `<name>--<model>` and requests are forwarded with the
 remote's API key. A remote that is down is skipped and local models keep
 working.
+
+### Prompt caching across routes
+
+- Same-protocol remote forwarding preserves Claude Messages `cache_control`
+  breakpoints and Gemini `cachedContent` resource names. Select a remote that
+  supports the client's native API to use these features; Gemini cache resources
+  must be available to that upstream.
+- Translation to a Chat Completions upstream forwards explicitly supplied
+  `prompt_cache_key` and `prompt_cache_retention` from OpenAI Chat Completions
+  and Responses requests. Whether the upstream honors either field depends on
+  the provider and model.
+- Claude breakpoints and Gemini cache resources have no equivalent on the
+  translated route and are not converted into OpenAI keys or TTLs. Claude
+  requests with breakpoints still translate. Translated Gemini requests with
+  `cachedContent` return HTTP 400 before calling the upstream, so the model
+  cannot answer with the referenced context missing.
+- The local Copilot route forwards a caller-supplied conversation key when
+  available. This does not carry an OpenAI retention policy, a Claude
+  breakpoint, or a Gemini cached resource. Zero cache counts supplied as
+  compatibility defaults do not establish that the upstream reported a miss.

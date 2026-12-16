@@ -301,6 +301,11 @@ suite("protocol/core/lmRequest", () => {
     const o = buildLmRequest(fake, req({ maxOutputTokens: 64000 })).options;
     assert.strictEqual(o.modelOptions[MAX_TOKENS_OPTION_KEY], 64000);
   });
+
+  test("clamps tiny output limits to minimum 16 for Copilot probes", () => {
+    const o = buildLmRequest(fake, req({ maxOutputTokens: 1 })).options;
+    assert.strictEqual(o.modelOptions[MAX_TOKENS_OPTION_KEY], 16);
+  });
 });
 
 suite("protocol/core/lmRequest flattenTopLevelComposition", () => {

@@ -937,6 +937,14 @@ export function decodeResponses(
   }
   if (cacheKey !== undefined) {
     core.cacheKey = cacheKey;
+    core.openAiCache = { prompt_cache_key: cacheKey };
+  }
+  const cacheRetention = optStr(
+    body.prompt_cache_retention,
+    "prompt_cache_retention",
+  );
+  if (cacheRetention !== undefined) {
+    (core.openAiCache ??= {}).prompt_cache_retention = cacheRetention;
   }
   if (parallelToolCalls !== undefined) {
     core.parallelToolCalls = parallelToolCalls;

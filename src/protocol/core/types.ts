@@ -217,6 +217,11 @@ export interface CoreRequest {
   /** Responses `max_tool_calls`: cap on hosted (built-in) tool calls. */
   maxToolCalls?: number;
   cacheKey?: string;
+  /** Explicit OpenAI cache options, independent of provider session identifiers. */
+  openAiCache?: {
+    prompt_cache_key?: string;
+    prompt_cache_retention?: string;
+  };
   parallelToolCalls?: boolean;
   stream: boolean;
   /** Request fields reflected back in snapshots (e.g. Responses `instructions`). */
