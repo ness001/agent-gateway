@@ -22,6 +22,7 @@ import { statusItems } from "../../commands/status";
 import { webSearchEngineItems } from "../../commands/webSearch";
 import type { HealthSnapshot } from "../../gateway/health";
 import { WEB_SEARCH_ENGINES } from "../../protocol/hosted/catalog";
+import { DEFAULT_CONFIG, readValidPort } from "../../utils/config";
 
 const ROOT = path.resolve(__dirname, "../../..");
 const CMD = "agentGateway.";
@@ -406,6 +407,11 @@ suite("commands/port", () => {
     assert.match(validatePort("70000", 24444) ?? "", /65535/);
     assert.match(validatePort("24444", 24444) ?? "", /current/);
     assert.match(validatePort("24445", 24444) ?? "", /development/);
+    assert.strictEqual(readValidPort(25000), 25000);
+    assert.strictEqual(readValidPort(80), DEFAULT_CONFIG.port);
+    assert.strictEqual(readValidPort(24445), DEFAULT_CONFIG.port);
+    assert.strictEqual(readValidPort(70000), DEFAULT_CONFIG.port);
+    assert.strictEqual(readValidPort("25000"), DEFAULT_CONFIG.port);
   });
 
   test("waits for the gateway to listen on the new port", async () => {

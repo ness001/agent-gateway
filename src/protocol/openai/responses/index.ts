@@ -111,71 +111,73 @@ export async function handleResponses(
     createSource,
     logger: deps.logger,
   });
-  core = await resolveImageLinksInScope(core, scope, {
-    logger: deps.logger,
-    fetch: deps.fetchImage,
-  });
-  const hook = createSearchHook({
-    req: core,
-    engines: deps.hosted,
-    maxToolCalls: core.maxToolCalls,
-    logger: deps.logger,
-  });
-  const encoder = new ResponsesEncoder(core, {
-    includeEncryptedReasoning: decoded.includeEncryptedReasoning,
-    summary: decoded.reasoningSummary !== null,
-    namespaced: decoded.namespaced,
-    custom: decoded.custom,
-    toolSearch: decoded.toolSearch,
-    citations: hook?.citations,
-  });
-  const journal = { noteRequestError: deps.noteRequestError };
-  const headers = { "x-request-id": requestId };
-
-  if (core.stream) {
-    const sse = new SseSink({
-      heartbeatFrame: COMMENT_PING_FRAME,
-      onCancel: () => scope.cancel(),
-    });
-    const sink = {
-      write: (f: ResponsesFrame) => sse.write(formatFrame(f)),
-      get cancelled() {
-        return sse.cancelled;
-      },
-    };
-    void runTurn({
-      api,
-      model,
-      req: core,
-      scope,
-      encoder,
-      sink,
-      logger: deps.logger,
-      journal,
-      build: deps.buildFor?.(model) ?? deps.build,
-      hosted: hook,
-    })
-      .catch((e: unknown) => {
-        deps.logger?.error(
-          `[${requestId}] openai-responses stream failed: ${e instanceof Error ? e.name : "unknown"}`,
-        );
-      })
-      .finally(() => {
-        sse.close();
-        scope.dispose();
-      });
-    return new Response(sse.stream, {
-      status: 200,
-      headers: {
-        ...headers,
-        "content-type": "text/event-stream",
-        "cache-control": "no-cache",
-      },
-    });
-  }
-
-  const sink = new CollectSink<ResponsesFrame>();
+  let streamOwnsScope = false;
   try {
+    core = await resolveImageLinksInScope(core, scope, {
+      logger: deps.logger,
+      fetch: deps.fetchImage,
+    });
+    const hook = createSearchHook({
+      req: core,
+      engines: deps.hosted,
+      maxToolCalls: core.maxToolCalls,
+      logger: deps.logger,
+    });
+    const encoder = new ResponsesEncoder(core, {
+      includeEncryptedReasoning: decoded.includeEncryptedReasoning,
+      summary: decoded.reasoningSummary !== null,
+      namespaced: decoded.namespaced,
+      custom: decoded.custom,
+      toolSearch: decoded.toolSearch,
+      citations: hook?.citations,
+    });
+    const journal = { noteRequestError: deps.noteRequestError };
+    const headers = { "x-request-id": requestId };
+
+    if (core.stream) {
+      const sse = new SseSink({
+        heartbeatFrame: COMMENT_PING_FRAME,
+        onCancel: () => scope.cancel(),
+      });
+      const sink = {
+        write: (f: ResponsesFrame) => sse.write(formatFrame(f)),
+        get cancelled() {
+          return sse.cancelled;
+        },
+      };
+      streamOwnsScope = true;
+      void runTurn({
+        api,
+        model,
+        req: core,
+        scope,
+        encoder,
+        sink,
+        logger: deps.logger,
+        journal,
+        build: deps.buildFor?.(model) ?? deps.build,
+        hosted: hook,
+      })
+        .catch((e: unknown) => {
+          deps.logger?.error(
+            `[${requestId}] openai-responses stream failed: ${e instanceof Error ? e.name : "unknown"}`,
+          );
+        })
+        .finally(() => {
+          sse.close();
+          scope.dispose();
+        });
+      return new Response(sse.stream, {
+        status: 200,
+        headers: {
+          ...headers,
+          "content-type": "text/event-stream",
+          "cache-control": "no-cache",
+        },
+      });
+    }
+
+    const sink = new CollectSink<ResponsesFrame>();
     const result = await runTurn({
       api,
       model,
@@ -199,6 +201,8 @@ export async function handleResponses(
       headers: { ...headers, "content-type": "application/json" },
     });
   } finally {
-    scope.dispose();
+    if (!streamOwnsScope) {
+      scope.dispose();
+    }
   }
 }

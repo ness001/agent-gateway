@@ -362,8 +362,12 @@ export async function showStatus(
   const level = vscode.workspace
     .getConfiguration(CONFIG_SECTION)
     .get<GatewayLogLevel>("logLevel", "info");
+  const h = gw.health();
   const items = statusItems(
-    { ...gw.health(), modelCount: gw.nativeModels().length },
+    {
+      ...h,
+      modelCount: h.sharedStatus ? h.modelCount : gw.nativeModels().length,
+    },
     level,
   ).map((i) => ({
     ...i,

@@ -7,7 +7,11 @@ import {
   WEB_SEARCH_ENGINES,
   type WebSearchEngineInfo,
 } from "../protocol/hosted/catalog";
-import { CONFIG_SECTION, readConfiguration } from "../utils/config";
+import {
+  CONFIG_SECTION,
+  configWriteTarget,
+  readConfiguration,
+} from "../utils/config";
 import { webSearchApiKeySecretKey } from "../utils/constant";
 import { logger } from "../utils/logger";
 
@@ -90,9 +94,12 @@ export async function setWebSearchEngine(
     }
   }
   // Setting the provider restarts the gateway through the configuration listener.
-  await vscode.workspace
-    .getConfiguration(CONFIG_SECTION)
-    .update("webSearch.provider", picked.id, vscode.ConfigurationTarget.Global);
+  const config = vscode.workspace.getConfiguration(CONFIG_SECTION);
+  await config.update(
+    "webSearch.provider",
+    picked.id,
+    configWriteTarget(config, "webSearch.provider"),
+  );
   const mode = !engine
     ? "off"
     : (await context.secrets.get(webSearchApiKeySecretKey(engine.id)))

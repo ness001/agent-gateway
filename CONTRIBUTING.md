@@ -57,11 +57,14 @@ release, not in CI.
 | `src/protocol/`    | The protocol layer: `core/` (request model, VS Code LM calls, errors, usage), `http/` (SSE, scope), one folder per API (`anthropic/`, `openai/chat`, `openai/responses`, `gemini/`), `hosted/` (web search engines, search loop, URL fetch). |
 | `src/clients/`     | One adapter per coding agent for **Configure Coding Agents** (plan, apply with backup, undo).                                                                                                                                                |
 | `src/commands/`    | Command Palette commands.                                                                                                                                                                                                                    |
+| `src/views/`       | Sidebar webview status provider and HTML renderer.                                                                                                                                                                                           |
 | `src/utils/`       | Settings, logger, constants.                                                                                                                                                                                                                 |
 | `src/test/`        | Mocha unit tests; `perf/` holds the performance tests.                                                                                                                                                                                       |
 | `scripts/`         | Build, install, test and bundle-check helpers.                                                                                                                                                                                               |
 | `test-live/`       | Live tests against real clients.                                                                                                                                                                                                             |
 | `docs/`            | Reference documentation.                                                                                                                                                                                                                     |
+| `images/`          | Extension icon and README screenshots.                                                                                                                                                                                                       |
+| `site/`            | Project landing page.                                                                                                                                                                                                                        |
 
 A request flows: `gateway/app.ts` (auth, model resolution) → `protocol/index.ts`
 (route) → `<api>/decode.ts` (wire request to a common request) →
@@ -95,7 +98,7 @@ A request flows: `gateway/app.ts` (auth, model resolution) → `protocol/index.t
 Every push to `main` and every pull request runs
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) on Ubuntu and Windows,
 with the same checks as `scripts/run-tests.ps1` (the VS Code tests run
-under `xvfb-run` on Linux). When all three pass, a production VSIX is uploaded
+under `xvfb-run` on Linux). When both OS jobs pass, a production VSIX is uploaded
 as the `agent-gateway-vsix` artifact.
 
 For the complete release workflow, use the repository-local

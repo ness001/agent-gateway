@@ -14,7 +14,7 @@ export function statusHtml(): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}';">
 <style nonce="${nonce}">
-body { margin: 0; padding: 0 0 8px; color: var(--vscode-sideBar-foreground); background: var(--vscode-sideBar-background); font: 13px/22px var(--vscode-font-family); }
+body { margin: 0; padding: 0 0 8px; color: var(--vscode-sideBar-foreground); background: var(--vscode-sideBar-background); font-family: var(--vscode-font-family); font-size: var(--vscode-font-size, 13px); line-height: 22px; }
 * { box-sizing: border-box; }
 details { border-bottom: 1px solid var(--vscode-sideBarSectionHeader-border, var(--vscode-widget-border)); }
 summary { padding: 7px 12px; font-weight: 600; cursor: pointer; background: var(--vscode-sideBarSectionHeader-background); color: var(--vscode-sideBarSectionHeader-foreground); }
@@ -24,12 +24,12 @@ summary { padding: 7px 12px; font-weight: 600; cursor: pointer; background: var(
 .row .label { display: flex; align-items: center; gap: 6px; }
 .row span:first-child { white-space: nowrap; }
 .row .value { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.row { position: relative; }
-.row { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px; align-items: center; width: 100%; padding: 0 4px; border: 0; text-align: left; color: inherit; background: transparent; font: inherit; }
+.row { position: relative; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px; align-items: center; width: 100%; padding: 0 4px; border: 0; text-align: left; color: inherit; background: transparent; font: inherit; }
 .row span { min-width: 0; overflow-wrap: anywhere; }
 .value { color: var(--vscode-descriptionForeground); }
 button.row { cursor: pointer; }
 button.row:hover { background: var(--vscode-list-hoverBackground); color: var(--vscode-list-hoverForeground); }
+button.row:active { background: var(--vscode-list-activeSelectionBackground); color: var(--vscode-list-activeSelectionForeground); }
 button.row:focus-visible, summary:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
 .row:not(:has(.value)) { grid-template-columns: 1fr; }
 </style></head><body><main aria-label="Agent Gateway"></main>
@@ -50,7 +50,7 @@ const icons = {
   sharing: 'M8 8v7 M5 5a4 4 0 0 0 0 6 M11 5a4 4 0 0 1 0 6 M3 2a8 8 0 0 0 0 12 M13 2a8 8 0 0 1 0 12',
   apiKey: 'M9 7 3 13H1v-2l6-6 M14 4a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
   apiUrls: 'M6 5H4a3 3 0 0 0 0 6h2 M10 5h2a3 3 0 0 1 0 6h-2 M5 8h6',
-  changePort: 'M5 1v4 M11 1v4 M4 5h8v2a4 4 0 0 1-8 0z M8 11v4',
+  changePort: 'M5 1v4 M11 1v4 M4 5h8v2a4 4 0 0 1-8 0z M8 11v4 M12 12l2 2 M14 12l-2 2',
   output: 'M2 2h12v12H2z M4 5h8 M4 8h6 M4 11h7',
   errors: 'M3 1h7l3 3v11H3z M10 1v4h3',
   logLevel: 'M2 4h12 M2 8h12 M2 12h12 M5 2v4 M11 6v4 M7 10v4',
@@ -82,7 +82,9 @@ window.addEventListener('message', ({data}) => {
       const row = document.createElement(item.action ? 'button' : 'div');
       row.className = 'row';
       row.dataset.id = item.id;
-      row.title = item.value ? item.label + ': ' + item.value : item.label;
+      if (item.value) {
+        row.title = item.label + ': ' + item.value;
+      }
       if (item.action) {
         row.type = 'button';
         row.addEventListener('click', () => vscode.postMessage({type:'action', action:item.action}));

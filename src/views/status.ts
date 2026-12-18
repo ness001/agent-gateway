@@ -250,7 +250,8 @@ export function registerStatusView(
         currentView = view;
         view.webview.options = { enableScripts: true, localResourceRoots: [] };
         view.webview.html = statusHtml();
-        context.subscriptions.push(
+        const viewDisposables: vscode.Disposable[] = [];
+        viewDisposables.push(
           view.webview.onDidReceiveMessage((message: unknown) => {
             if (!message || typeof message !== "object") {
               return;
@@ -269,7 +270,12 @@ export function registerStatusView(
           }),
           view.onDidChangeVisibility(visibility),
           view.onDidDispose(() => {
-            currentView = undefined;
+            for (const disposable of viewDisposables.splice(0)) {
+              disposable.dispose();
+            }
+            if (currentView === view) {
+              currentView = undefined;
+            }
             visibility();
           }),
         );

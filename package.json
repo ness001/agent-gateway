@@ -66,9 +66,12 @@
         "agentGateway.port": {
           "type": "integer",
           "default": 24444,
-          "minimum": 1,
+          "minimum": 1024,
           "maximum": 65535,
-          "description": "Loopback listener port. Development builds always use 24445."
+          "not": {
+            "const": 24445
+          },
+          "description": "Loopback listener port (1024-65535, excluding 24445). Development builds always use 24445."
         },
         "agentGateway.logLevel": {
           "type": "string",
@@ -149,7 +152,7 @@
           "additionalProperties": {
             "type": "string"
           },
-          "markdownDescription": "Model mappings: requested model name -> local model ID, for every protocol. This routes a requested name to another model; it does not select the agent's main model. Built-in defaults map the internal names of Gemini CLI and Antigravity CLI (`gemini-3-flash-preview`, `gemini-2.5-flash`, `gemini-2.5-flash-lite`, `gemini-3.1-flash-lite-preview` -> best local Gemini Flash model; `gemini-3-pro-preview`, `gemini-2.5-pro` -> best local Gemini Pro model; else the fallback model) when that name has no route. An empty string disables a default. Substitutions are logged and reported in the `x-agent-gateway-model-fallback` header; aliases are not listed in `/v1/models`."
+          "markdownDescription": "Model mappings: requested model name -> local or remote model ID, for every protocol. This routes a requested name to another model; it does not select the agent's main model. Built-in defaults map the internal names of Gemini CLI and Antigravity CLI (`gemini-3-flash-preview`, `gemini-2.5-flash`, `gemini-2.5-flash-lite`, `gemini-3.1-flash-lite-preview` -> best local Gemini Flash model; `gemini-3-pro-preview`, `gemini-2.5-pro` -> best local Gemini Pro model; else the fallback model) when that name has no route. An empty string disables a default. Substitutions are logged and reported in the `x-agent-gateway-model-fallback` header; aliases are not listed in `/v1/models`."
         },
         "agentGateway.fallbackModel": {
           "type": "string",
@@ -432,7 +435,7 @@
     "package:dev": "node scripts/package-dev.mjs",
     "publish:vsce": "vsce publish --no-dependencies",
     "publish:ovsx": "ovsx publish --no-dependencies",
-    "perf": "pnpm run build-tests && vscode-test --grep Performance"
+    "perf": "pnpm run build && pnpm run build-tests && vscode-test --grep Performance"
   },
   "dependencies": {
     "@hono/node-server": "^1.17.1",

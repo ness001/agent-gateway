@@ -132,7 +132,7 @@ function image(
   logger?: CoreLogger,
 ): ImagePart | TextPart {
   const fileId = strOrNone(part.file_id);
-  if (fileId !== undefined && part.image_url == null) {
+  if (fileId !== undefined && (part.image_url === undefined || part.image_url === null)) {
     return describedPart(
       { type: "input_image", file_id: fileId, detail: strOrNone(part.detail) },
       "openai responses",

@@ -38,7 +38,7 @@ configuration, manual steps and live-testing limitations.
 | **⚡ Set up from VS Code**     | Choose agents and a model, review the settings changes, then confirm. Backups and undo are built in.                        |
 | **🔀 Speak the right API**     | Anthropic Messages, OpenAI Responses and Chat Completions, and Gemini APIs—including streaming and tool-call translation.   |
 | **🌍 Connect your machines**   | Share an OpenAI-compatible URL through a dev tunnel or add a remote API. Choose a local or remote model as a fallback.      |
-| **🔎 Search and read the web** | Enable web search and URL fetch through Exa, Firecrawl, Tavily, Jina AI or You.com. Several engines offer anonymous access. |
+| **🔎 Search and read the web** | Enable web search and URL fetch through Exa, Firecrawl, Tavily, Jina AI, You.com, Brave Search or Kagi. Several engines offer anonymous access. |
 | **🔍 See what's happening**    | Inspect models, remotes and recent errors in **Status**. Follow request IDs without logging prompts or keys.                |
 
 > **Runs inside VS Code.** No separate gateway server to deploy. You need
@@ -169,20 +169,21 @@ remove it. Technical details are in the
 
 ## Commands
 
-All commands are under **Agent Gateway** in the Command Palette.
+Top-level Command Palette entries under **Agent Gateway** open the sidebar, status menu, gateway restart, or the three task groups (**Agent Setup**, **Connections**, **Diagnostics**). Every individual action below is available from the sidebar, **Status**, and its Command Palette group menu.
 
-| Command                      | What it does                                                                    |
-| ---------------------------- | ------------------------------------------------------------------------------- |
-| Status                       | Shows state, models, remotes, errors and copyable API URLs, with quick actions. |
-| Restart Gateway              | Restarts the local gateway.                                                     |
-| Change Port                  | Moves the gateway to another port and offers to update your agents.             |
-| Set Fallback Model           | Selects an optional local or remote fallback model.                             |
-| Configure Coding Agents      | Sets up, updates or removes the gateway in your agents.                         |
-| Set Up Claude Desktop        | Opens the Claude Desktop setup guide.                                           |
-| Set Web Search Engine        | Chooses the web search engine and its API key.                                  |
-| Share Gateway via Dev Tunnel | Shares your gateway with another machine and manages the gateway API key.       |
-| Manage Remote APIs           | Adds, tests or removes OpenAI-compatible upstream APIs.                         |
-| File a Bug                   | Opens a GitHub bug report pre-filled with version and status details.           |
+| Command                      | Where to find it | What it does                                                                    |
+| ---------------------------- | ---------------- | ------------------------------------------------------------------------------- |
+| Open Sidebar                 | Command Palette  | Focuses the Agent Gateway sidebar view.                                         |
+| Status                       | Command Palette  | Shows state, models, remotes, errors and copyable API URLs, with quick actions. |
+| Restart Gateway              | Command Palette  | Restarts the local gateway.                                                     |
+| Configure Coding Agents      | Agent Setup      | Sets up, updates or removes the gateway in your agents.                         |
+| Set Up Claude Desktop        | Agent Setup      | Opens the Claude Desktop setup guide.                                           |
+| Set Fallback Model           | Agent Setup      | Selects an optional local or remote fallback model.                             |
+| Set Web Search Engine        | Agent Setup      | Chooses the web search engine and its API key.                                  |
+| Manage Remote APIs           | Connections      | Adds, tests or removes OpenAI-compatible upstream APIs.                         |
+| Share Gateway via Dev Tunnel | Connections      | Shares your gateway with another machine and manages the gateway API key.       |
+| Change Port                  | Connections      | Moves the gateway to another port and offers to update your agents.             |
+| File a Bug                   | Diagnostics      | Opens a GitHub bug report pre-filled with version and status details.           |
 
 ## Share models between machines
 
@@ -239,6 +240,7 @@ Search queries, results and page text are never logged.
 | `agentGateway.enabled`                         | `true`              | Run the gateway.                                                     |
 | `agentGateway.port`                            | `24444`             | Local port. Use **Change Port** to change it safely.                 |
 | `agentGateway.logLevel`                        | `info`              | `error`, `warning`, `info` or `debug`.                               |
+| `agentGateway.devTunnel.cliPath`               | `""`                | Full path to the `devtunnel` executable (empty searches PATH/WinGet).|
 | `agentGateway.remoteUpstreams`                 | `[]`                | OpenAI-compatible upstream APIs (managed by **Manage Remote APIs**). |
 | `agentGateway.webSearch.provider`              | `none`              | Web search engine (managed by **Set Web Search Engine**).            |
 | `agentGateway.webSearch.maxSearchesPerRequest` | `5`                 | Most searches per request (1-20).                                    |

@@ -148,72 +148,78 @@ export async function handleChatCompletions(
     createSource: rt.createSource,
     logger,
   });
-  req = await resolveImageLinksInScope(req, scope, {
-    logger,
-    fetch: deps.fetchImage,
-  });
-  const encoder = new ChatEncoder({
-    model: req.echoModel,
-    stream: req.stream,
-    includeUsage: chatEcho(req).includeUsage,
-    requestId,
-  });
-  const common = {
-    api: rt.api,
-    model,
-    req,
-    scope,
-    encoder,
-    logger,
-    journal: journalOf(deps),
-    ...(rt.build ? { build: rt.build(model) } : {}),
-    ...(rt.hosted ? { hosted: rt.hosted } : {}),
-  };
+  let streamOwnsScope = false;
+  try {
+    req = await resolveImageLinksInScope(req, scope, {
+      logger,
+      fetch: deps.fetchImage,
+    });
+    const encoder = new ChatEncoder({
+      model: req.echoModel,
+      stream: req.stream,
+      includeUsage: chatEcho(req).includeUsage,
+      requestId,
+    });
+    const common = {
+      api: rt.api,
+      model,
+      req,
+      scope,
+      encoder,
+      logger,
+      journal: journalOf(deps),
+      ...(rt.build ? { build: rt.build(model) } : {}),
+      ...(rt.hosted ? { hosted: rt.hosted } : {}),
+    };
 
-  if (!req.stream) {
-    const sink = new CollectSink<string>();
-    try {
-      const result = await runTurn({ ...common, sink });
-      if (result.outcome === "cancelled") {
-        return new Response(null, { status: 499 });
+    if (!req.stream) {
+      const sink = new CollectSink<string>();
+      try {
+        const result = await runTurn({ ...common, sink });
+        if (result.outcome === "cancelled") {
+          return new Response(null, { status: 499 });
+        }
+        const err = encoder.error ?? result.error;
+        if (err) {
+          return openAiErrorResponse(err, requestId);
+        }
+        return new Response(sink.values().join(""), {
+          status: 200,
+          headers: {
+            "content-type": "application/json",
+            "x-request-id": requestId,
+          },
+        });
+      } catch (err) {
+        return fail(deps, toErrorInfo(err), requestId);
       }
-      const err = encoder.error ?? result.error;
-      if (err) {
-        return openAiErrorResponse(err, requestId);
+    }
+
+    const sink = new SseSink({
+      heartbeatFrame: ": ping\n\n",
+      onCancel: () => scope.cancel(),
+    });
+    streamOwnsScope = true;
+    void (async () => {
+      try {
+        await runTurn({ ...common, sink });
+      } catch (err) {
+        // Pre-stream failures (e.g. image normalisation) still end the stream cleanly.
+        const info = toErrorInfo(err);
+        encoder.onEvent({ e: "error", err: info }, sink);
+        journalOf(deps).noteRequestError(info.kind, info.providerCode);
+      } finally {
+        sink.close();
+        scope.dispose();
       }
-      return new Response(sink.values().join(""), {
-        status: 200,
-        headers: {
-          "content-type": "application/json",
-          "x-request-id": requestId,
-        },
-      });
-    } catch (err) {
-      return fail(deps, toErrorInfo(err), requestId);
-    } finally {
+    })();
+    return new Response(sink.stream, {
+      status: 200,
+      headers: { ...SSE_HEADERS, "x-request-id": requestId },
+    });
+  } finally {
+    if (!streamOwnsScope) {
       scope.dispose();
     }
   }
-
-  const sink = new SseSink({
-    heartbeatFrame: ": ping\n\n",
-    onCancel: () => scope.cancel(),
-  });
-  void (async () => {
-    try {
-      await runTurn({ ...common, sink });
-    } catch (err) {
-      // Pre-stream failures (e.g. image normalisation) still end the stream cleanly.
-      const info = toErrorInfo(err);
-      encoder.onEvent({ e: "error", err: info }, sink);
-      journalOf(deps).noteRequestError(info.kind, info.providerCode);
-    } finally {
-      sink.close();
-      scope.dispose();
-    }
-  })();
-  return new Response(sink.stream, {
-    status: 200,
-    headers: { ...SSE_HEADERS, "x-request-id": requestId },
-  });
 }

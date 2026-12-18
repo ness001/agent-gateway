@@ -304,7 +304,7 @@ export function createGatewayApp(deps: GatewayAppDeps): Hono {
     const elapsedMs = Date.now() - started;
     const status = c.res.status;
     deps.logger.info(
-      `${context.remote !== undefined ? `[remote][${/^[A-Za-z0-9._-]{1,128}$/.test(context.remote) ? context.remote : "redacted"}] ` : ""}[${id}] ${protocol} ${c.req.method} ${c.req.path}${
+      `${context.remote !== undefined ? `[remote][${/^[A-Za-z0-9._-]{1,128}$/.test(context.remote) ? context.remote : "redacted"}] ` : ""}[${id}] ${protocol} ${c.req.method} ${logId(c.req.path)}${
         selected ? ` model=${logId(selected)}` : ""
       } status=${status}${context.errorKind ? ` kind=${context.errorKind}` : ""} ${elapsedMs}ms`,
     );

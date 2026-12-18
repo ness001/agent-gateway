@@ -2,7 +2,7 @@ import * as vscode from "vscode";
 
 import { IS_DEV_VARIANT } from "../gateway/devVariant";
 import type { Gateway } from "../gateway/gateway";
-import { CONFIG_SECTION } from "../utils/config";
+import { CONFIG_SECTION, configWriteTarget } from "../utils/config";
 import { DEV_PORT } from "../utils/constant";
 
 /** Error text for an invalid port entry, or undefined when valid. */
@@ -53,7 +53,7 @@ export async function changePort(
     return;
   }
   const port = Number(value.trim());
-  await config.update("port", port, vscode.ConfigurationTarget.Global);
+  await config.update("port", port, configWriteTarget(config, "port"));
   const pick = await vscode.window.showInformationMessage(
     `Gateway port changed to ${port}. Coding agents configured for port ${current} must be updated to keep working.`,
     "Configure Coding Agents",

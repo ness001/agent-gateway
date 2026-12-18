@@ -2,7 +2,7 @@ import * as vscode from "vscode";
 
 import type { Gateway } from "../gateway/gateway";
 import type { CatalogEntry } from "../gateway/types";
-import { CONFIG_SECTION } from "../utils/config";
+import { CONFIG_SECTION, configWriteTarget } from "../utils/config";
 
 export interface FallbackModelItem {
   label: string;
@@ -58,13 +58,12 @@ export async function setFallbackModel(
   if (!picked) {
     return;
   }
-  await vscode.workspace
-    .getConfiguration(CONFIG_SECTION)
-    .update(
-      "fallbackModel",
-      picked.id === "" ? undefined : picked.id,
-      vscode.ConfigurationTarget.Global,
-    );
+  const config = vscode.workspace.getConfiguration(CONFIG_SECTION);
+  await config.update(
+    "fallbackModel",
+    picked.id === "" ? undefined : picked.id,
+    configWriteTarget(config, "fallbackModel"),
+  );
   const now = picked.id;
   void vscode.window.showInformationMessage(
     now

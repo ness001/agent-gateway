@@ -5,6 +5,31 @@ import {
   DEFAULT_MAX_SEARCHES_PER_REQUEST,
   clampMaxSearchesPerRequest,
 } from "../protocol/hosted/catalog";
+import { DEV_PORT } from "./constant";
+
+/** Update an existing workspace override, otherwise the user preference. */
+export function configWriteTarget(
+  config: vscode.WorkspaceConfiguration,
+  key: string,
+): vscode.ConfigurationTarget {
+  return config.inspect(key)?.workspaceValue !== undefined
+    ? vscode.ConfigurationTarget.Workspace
+    : vscode.ConfigurationTarget.Global;
+}
+
+/** Validates a configured release port, falling back to DEFAULT_CONFIG.port. */
+export function readValidPort(value: unknown): number {
+  if (
+    typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= 1024 &&
+    value <= 65535 &&
+    value !== DEV_PORT
+  ) {
+    return value;
+  }
+  return DEFAULT_CONFIG.port;
+}
 
 export type GatewayLogLevel = "error" | "warning" | "info" | "debug";
 export type WebSearchProviderName =
@@ -67,7 +92,7 @@ export const readConfiguration = (): GatewayConfiguration => {
   const config = vscode.workspace.getConfiguration(CONFIG_SECTION);
   return {
     enabled: config.get<boolean>("enabled", DEFAULT_CONFIG.enabled),
-    port: config.get<number>("port", DEFAULT_CONFIG.port),
+    port: readValidPort(config.get<unknown>("port", DEFAULT_CONFIG.port)),
     logLevel: config.get<GatewayLogLevel>("logLevel", DEFAULT_CONFIG.logLevel),
     remoteUpstreams: config.get<RemoteUpstreamConfig[]>(
       "remoteUpstreams",

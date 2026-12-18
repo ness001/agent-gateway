@@ -10,7 +10,7 @@ import {
   validateRemoteUrl,
 } from "../gateway/remoteSetup";
 import type { RemoteState } from "../gateway/types";
-import { CONFIG_SECTION } from "../utils/config";
+import { CONFIG_SECTION, configWriteTarget } from "../utils/config";
 import { remoteApiKeySecretKey } from "../utils/constant";
 import { logger } from "../utils/logger";
 
@@ -173,11 +173,16 @@ async function changeRemoteUrl(
     }
   }
   const config = vscode.workspace.getConfiguration(CONFIG_SECTION);
-  const current = config.inspect<unknown[]>("remoteUpstreams")?.globalValue;
+  const target = configWriteTarget(config, "remoteUpstreams");
+  const inspected = config.inspect<unknown[]>("remoteUpstreams");
+  const current =
+    target === vscode.ConfigurationTarget.Workspace
+      ? inspected?.workspaceValue
+      : inspected?.globalValue;
   await config.update(
     "remoteUpstreams",
     mergeRemote(current, { name, url }).value,
-    vscode.ConfigurationTarget.Global,
+    target,
   );
   logger.info(
     `Changed URL of remote API '${name}' to ${sanitizeRemoteUrlForLog(url)}.`,
@@ -189,9 +194,12 @@ export async function manageRemoteUpstreams(
   context: vscode.ExtensionContext,
   gw: Gateway,
 ): Promise<void> {
-  const current = vscode.workspace
-    .getConfiguration(CONFIG_SECTION)
-    .inspect<unknown[]>("remoteUpstreams")?.globalValue;
+  const config = vscode.workspace.getConfiguration(CONFIG_SECTION);
+  const inspected = config.inspect<unknown[]>("remoteUpstreams");
+  const current =
+    inspected?.workspaceValue !== undefined
+      ? inspected.workspaceValue
+      : inspected?.globalValue;
   const picked = await vscode.window.showQuickPick(
     remoteListItems(configuredRemotes(current), gw.health().remotes),
     { title: "Manage Remote APIs" },
@@ -234,7 +242,12 @@ export async function addRemoteUpstream(
   context: vscode.ExtensionContext,
 ): Promise<void> {
   const config = vscode.workspace.getConfiguration(CONFIG_SECTION);
-  const current = config.inspect<unknown[]>("remoteUpstreams")?.globalValue;
+  const target = configWriteTarget(config, "remoteUpstreams");
+  const inspected = config.inspect<unknown[]>("remoteUpstreams");
+  const current =
+    target === vscode.ConfigurationTarget.Workspace
+      ? inspected?.workspaceValue
+      : inspected?.globalValue;
   const existing = configuredRemoteNames(current);
   const rawUrl = await vscode.window.showInputBox({
     title: "Add Remote API (1/3)",
@@ -317,7 +330,7 @@ export async function addRemoteUpstream(
   await config.update(
     "remoteUpstreams",
     mergeRemote(current, { name, url }).value,
-    vscode.ConfigurationTarget.Global,
+    target,
   );
   logger.info(`Added remote API '${name}' (${sanitizeRemoteUrlForLog(url)}).`);
   void vscode.window.showInformationMessage(
@@ -330,11 +343,16 @@ export async function removeRemoteUpstream(
   target?: string,
 ): Promise<void> {
   const config = vscode.workspace.getConfiguration(CONFIG_SECTION);
-  const current = config.inspect<unknown[]>("remoteUpstreams")?.globalValue;
+  const configTarget = configWriteTarget(config, "remoteUpstreams");
+  const inspected = config.inspect<unknown[]>("remoteUpstreams");
+  const current =
+    configTarget === vscode.ConfigurationTarget.Workspace
+      ? inspected?.workspaceValue
+      : inspected?.globalValue;
   const names = configuredRemoteNames(current);
   if (names.length === 0) {
     void vscode.window.showWarningMessage(
-      "No remote APIs are configured in user settings.",
+      "No remote APIs are configured in settings.",
     );
     return;
   }
@@ -350,7 +368,7 @@ export async function removeRemoteUpstream(
   await config.update(
     "remoteUpstreams",
     removeRemote(current, name),
-    vscode.ConfigurationTarget.Global,
+    configTarget,
   );
   await context.secrets.delete(remoteApiKeySecretKey(name));
   logger.info(`Removed remote API '${name}'.`);

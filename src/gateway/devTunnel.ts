@@ -112,7 +112,7 @@ export class DevTunnelHost {
             }
             let forced = false;
             const finish = () => {
-              clearTimeout(timer);
+              clearInterval(timer);
               child.removeListener("exit", finish);
               child.removeListener("error", onError);
               resolve();
