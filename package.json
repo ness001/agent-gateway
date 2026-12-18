@@ -162,12 +162,6 @@
           "minimum": 1,
           "maximum": 20,
           "markdownDescription": "Most provider searches one hosted web-search request may run (Anthropic, OpenAI Responses and Gemini). A lower `max_uses` (Anthropic) or `max_tool_calls` (Responses) in the request wins. Searches the model asks for in one turn run in parallel; extra calls get a limit error so the model answers with what it has."
-        },
-        "agentGateway.internal.strictProtocol": {
-          "type": "boolean",
-          "default": true,
-          "included": false,
-          "description": "Internal/testing only: strict protocol validation in the new protocol core. Not for normal use."
         }
       }
     },
@@ -431,6 +425,8 @@
     "build-tests": "tsc -p tsconfig.test.json && node -e \"require('fs').writeFileSync('out/package.json','{\\\"type\\\":\\\"commonjs\\\"}')\"",
     "check-types": "tsc --noEmit",
     "lint": "eslint src",
+    "test:scripts": "node --test scripts/scripts.test.mjs",
+    "test:log-level": "node --test scripts/log-level.test.cjs",
     "test": "vscode-test",
     "package": "vsce package --no-dependencies",
     "package:dev": "node scripts/package-dev.mjs",

@@ -10,7 +10,6 @@ import type {
 
 /**
  * Copilot's `modelOptions` key carrying the prompt-cache conversation id.
- * Keep the spelling aligned with `src/utils/chatModels.ts`.
  */
 export const CACHE_ID_OPTION_KEY = "_conversationId";
 

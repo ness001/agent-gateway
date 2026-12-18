@@ -15,6 +15,9 @@ Write-Host '==> node --test scripts/scripts.test.mjs' -ForegroundColor Cyan
 & node --test scripts/scripts.test.mjs
 if ($LASTEXITCODE -ne 0) { Write-Error "script tests failed (exit $LASTEXITCODE)"; exit $LASTEXITCODE }
 Invoke-Step 'build-tests' @('run', 'build-tests')
+Write-Host '==> node --test scripts/log-level.test.cjs' -ForegroundColor Cyan
+& node --test scripts/log-level.test.cjs
+if ($LASTEXITCODE -ne 0) { Write-Error "log-level tests failed (exit $LASTEXITCODE)"; exit $LASTEXITCODE }
 Invoke-Step 'build' @('run', 'build')
 Write-Host '==> node scripts/check-bundle.mjs' -ForegroundColor Cyan
 & node scripts/check-bundle.mjs

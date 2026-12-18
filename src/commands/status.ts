@@ -183,12 +183,50 @@ function copilotStatusText(copilot: HealthSnapshot["copilot"]): string {
     : "Not installed";
 }
 
-/** Items of the Status picker: state, then actions (API URLs in a sub-picker). */
+function statusActionItem(
+  action: StatusAction,
+  h: HealthSnapshot,
+  logLevel: GatewayLogLevel,
+  sharing: DevTunnelSharingState,
+): StatusItem | undefined {
+  if (action === "apiUrls") {
+    return apiUrlItems(h).length > 0
+      ? {
+          label: "$(link) API URLs",
+          detail: "Gateway endpoints for clients; select to copy a URL.",
+          action: "apiUrls",
+        }
+      : undefined;
+  }
+  const [, label, description] = ACTIONS.find(([key]) => key === action)!;
+  return {
+    label:
+      action === "share" && sharing.status !== "inactive"
+        ? "$(radio-tower) Manage dev tunnel sharing"
+        : label,
+    description:
+      action === "logLevel"
+        ? `Current: ${logLevel}`
+        : action === "share" && sharing.status !== "inactive"
+          ? devTunnelSharingText(sharing)
+          : description,
+    action,
+  };
+}
+
+/** Items of the Status picker: status info, Restart gateway, then grouped actions. */
 export function statusItems(
   h: HealthSnapshot,
   logLevel: GatewayLogLevel = "info",
   sharing: DevTunnelSharingState = devTunnelSharingState(),
 ): StatusItem[] {
+  const restartItem = statusActionItem("restart", h, logLevel, sharing)!;
+  const groupedActions: StatusItem[] = STATUS_GROUPS.flatMap((group) => {
+    const items = group.actions
+      .map((action) => statusActionItem(action, h, logLevel, sharing))
+      .filter((item): item is StatusItem => item !== undefined);
+    return [{ label: group.label, separator: true }, ...items];
+  });
   return [
     { label: `Gateway: ${h.status}` },
     { label: `Extension version: ${h.bridgeVersion}` },
@@ -196,6 +234,15 @@ export function statusItems(
       label: `Copilot Chat: ${copilotStatusText(h.copilot)}`,
     },
     { label: `Listener: ${h.listener.address ?? "Inactive"}` },
+    {
+      label: `Available models: ${h.modelCount}`,
+      detail:
+        "Browse discovered local and remote models; select to copy a model ID.",
+      action: "models",
+    },
+    ...(h.lastStartupError
+      ? [{ label: `Last startup error: ${h.lastStartupError}` }]
+      : []),
     {
       label: `Dev tunnel sharing: ${devTunnelSharingText(sharing)}`,
       description: sharing.url,
@@ -206,12 +253,6 @@ export function statusItems(
             ? sharing.reason
             : undefined,
     },
-    {
-      label: `Available models: ${h.modelCount}`,
-      detail:
-        "Browse discovered local and remote models; select to copy a model ID.",
-      action: "models",
-    },
     h.fallbackModel
       ? {
           label: `Fallback model: ${h.fallbackModel}`,
@@ -221,32 +262,8 @@ export function statusItems(
     ...h.remotes.map((r) => ({
       label: `Remote ${r.name}: ${remoteStateText(r)}`,
     })),
-    ...(h.lastStartupError
-      ? [{ label: `Last startup error: ${h.lastStartupError}` }]
-      : []),
-    { label: "Actions", separator: true },
-    ...(apiUrlItems(h).length > 0
-      ? [
-          {
-            label: "$(link) API URLs",
-            detail: "Gateway endpoints for clients; select to copy a URL.",
-            action: "apiUrls" as const,
-          },
-        ]
-      : []),
-    ...ACTIONS.map(([action, label, description]) => ({
-      label:
-        action === "share" && sharing.status !== "inactive"
-          ? "$(radio-tower) Manage dev tunnel sharing"
-          : label,
-      description:
-        action === "logLevel"
-          ? `Current: ${logLevel}`
-          : action === "share" && sharing.status !== "inactive"
-            ? devTunnelSharingText(sharing)
-            : description,
-      action,
-    })),
+    restartItem,
+    ...groupedActions,
   ];
 }
 

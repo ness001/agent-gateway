@@ -12,7 +12,11 @@ import {
 } from "../../commands/clients";
 import { fallbackModelItems } from "../../commands/fallback";
 import { listeningOn, validatePort } from "../../commands/port";
-import { remoteListItems, remoteStateText } from "../../commands/remotes";
+import {
+  remoteListItems,
+  remoteStateText,
+  sanitizeRemoteUrlForLog,
+} from "../../commands/remotes";
 import { devTunnelLoginOptions, shareActionItems } from "../../commands/share";
 import { statusItems } from "../../commands/status";
 import { webSearchEngineItems } from "../../commands/webSearch";
@@ -168,22 +172,26 @@ suite("commands/status", () => {
     assert.ok(!items.some((i) => i.description?.startsWith("request ")));
     assert.ok(!items.some((i) => i.url));
     assert.deepStrictEqual(
+      items.filter((i) => i.separator).map((i) => i.label),
+      ["Agent Setup", "Connections", "Diagnostics"],
+    );
+    assert.deepStrictEqual(
       items.filter((i) => i.action).map((i) => [i.action, i.label]),
       [
         ["models", "Available models: 3"],
-        ["apiUrls", "$(link) API URLs"],
         ["restart", "$(debug-restart) Restart gateway"],
-        ["changePort", "$(plug) Change port"],
-        ["fallbackModel", "$(arrow-swap) Set fallback model"],
-        ["openErrorLog", "$(file) Open error log"],
-        ["showLog", "$(output) Open output log"],
-        ["logLevel", "$(settings-gear) Set log level"],
-        ["setApiKey", "$(key) Set gateway API key"],
-        ["remotes", "$(remote) Manage remote APIs"],
-        ["share", "$(radio-tower) Share gateway via dev tunnel"],
-        ["webSearch", "$(search) Set web search engine"],
         ["clients", "$(gear) Configure coding agents"],
         ["claudeDesktopDocs", "$(book) Set up Claude Desktop"],
+        ["fallbackModel", "$(arrow-swap) Set fallback model"],
+        ["webSearch", "$(search) Set web search engine"],
+        ["remotes", "$(remote) Manage remote APIs"],
+        ["share", "$(radio-tower) Share gateway via dev tunnel"],
+        ["setApiKey", "$(key) Set gateway API key"],
+        ["apiUrls", "$(link) API URLs"],
+        ["changePort", "$(plug) Change port"],
+        ["showLog", "$(output) Open output log"],
+        ["openErrorLog", "$(file) Open error log"],
+        ["logLevel", "$(settings-gear) Set log level"],
         ["reportIssue", "$(bug) File a bug"],
       ],
     );
@@ -268,6 +276,18 @@ suite("commands/remotes", () => {
       ],
     );
     assert.strictEqual(remoteStateText(undefined), "not loaded yet");
+  });
+
+  test("sanitizes remote URLs before logging", () => {
+    assert.strictEqual(
+      sanitizeRemoteUrlForLog("https://user:secret@example.test:8443/v1/?token=abc#frag"),
+      "https://example.test:8443/v1",
+    );
+    assert.strictEqual(
+      sanitizeRemoteUrlForLog("http://127.0.0.1:4143/"),
+      "http://127.0.0.1:4143",
+    );
+    assert.strictEqual(sanitizeRemoteUrlForLog("not a url"), "<invalid-url>");
   });
 });
 

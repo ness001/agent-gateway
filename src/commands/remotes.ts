@@ -14,6 +14,16 @@ import { CONFIG_SECTION } from "../utils/config";
 import { remoteApiKeySecretKey } from "../utils/constant";
 import { logger } from "../utils/logger";
 
+/** Strips credentials, query string, and fragment before a remote URL reaches logs. */
+export function sanitizeRemoteUrlForLog(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    return `${parsed.protocol}//${parsed.host}${parsed.pathname.replace(/\/+$/, "")}`;
+  } catch {
+    return "<invalid-url>";
+  }
+}
+
 export function remoteStateText(state: RemoteState | undefined): string {
   if (!state) {
     return "not loaded yet";
@@ -169,7 +179,9 @@ async function changeRemoteUrl(
     mergeRemote(current, { name, url }).value,
     vscode.ConfigurationTarget.Global,
   );
-  logger.info(`Changed URL of remote API '${name}' to ${url}.`);
+  logger.info(
+    `Changed URL of remote API '${name}' to ${sanitizeRemoteUrlForLog(url)}.`,
+  );
   void vscode.window.showInformationMessage(`${name} now points at ${url}.`);
 }
 
@@ -285,7 +297,9 @@ export async function addRemoteUpstream(
     );
   } else {
     const reason = probe.state.reason ?? "unknown reason";
-    logger.warn(`Probe of remote '${name}' (${url}) failed: ${reason}`);
+    logger.warn(
+      `Probe of remote '${name}' (${sanitizeRemoteUrlForLog(url)}) failed: ${reason}`,
+    );
     const save = await vscode.window.showWarningMessage(
       `Could not load models from '${name}' at ${url}: ${reason}`,
       { modal: true },
@@ -305,7 +319,7 @@ export async function addRemoteUpstream(
     mergeRemote(current, { name, url }).value,
     vscode.ConfigurationTarget.Global,
   );
-  logger.info(`Added remote API '${name}' (${url}).`);
+  logger.info(`Added remote API '${name}' (${sanitizeRemoteUrlForLog(url)}).`);
   void vscode.window.showInformationMessage(
     `Added ${name}: models appear as ${name}--<modelId>`,
   );

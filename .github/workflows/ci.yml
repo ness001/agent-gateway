@@ -45,6 +45,8 @@ jobs:
         run: node --test scripts/scripts.test.mjs
       - name: Build tests
         run: pnpm run build-tests
+      - name: Log level tests
+        run: node --test scripts/log-level.test.cjs
       - name: Build
         run: pnpm run build
       - name: Check bundle loads
