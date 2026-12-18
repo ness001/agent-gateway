@@ -1,6 +1,7 @@
 import * as assert from "node:assert";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import * as vscode from "vscode";
 
 import { piAdapter } from "../../clients/ompPi";
 import type { ClientConfigInput } from "../../clients/types";
@@ -15,6 +16,7 @@ import { listeningOn, validatePort } from "../../commands/port";
 import {
   remoteListItems,
   remoteStateText,
+  removeRemoteUpstream,
   sanitizeRemoteUrlForLog,
 } from "../../commands/remotes";
 import { devTunnelLoginOptions, shareActionItems } from "../../commands/share";
@@ -22,7 +24,12 @@ import { statusItems } from "../../commands/status";
 import { webSearchEngineItems } from "../../commands/webSearch";
 import type { HealthSnapshot } from "../../gateway/health";
 import { WEB_SEARCH_ENGINES } from "../../protocol/hosted/catalog";
-import { DEFAULT_CONFIG, readValidPort } from "../../utils/config";
+import {
+  DEFAULT_CONFIG,
+  configWriteTarget,
+  readConfigAtTarget,
+  readValidPort,
+} from "../../utils/config";
 
 const ROOT = path.resolve(__dirname, "../../..");
 const CMD = "agentGateway.";
@@ -310,6 +317,70 @@ suite("commands/remotes", () => {
       "http://127.0.0.1:4143",
     );
     assert.strictEqual(sanitizeRemoteUrlForLog("not a url"), "<invalid-url>");
+  });
+
+  test("preserves WorkspaceFolder remotes instead of overwriting with Global remotes", async () => {
+    const origGetConfig = vscode.workspace.getConfiguration;
+    const origInfo = vscode.window.showInformationMessage;
+    const folderRemotes = [
+      { name: "folder-a", url: "http://127.0.0.1:4143/v1" },
+      { name: "folder-b", url: "http://127.0.0.1:4144/v1" },
+    ];
+    const globalRemotes = [{ name: "global-only", url: "http://127.0.0.1:4145/v1" }];
+    const updates: unknown[][] = [];
+    const deletedSecrets: string[] = [];
+    const fakeConfig = {
+      inspect: () => ({
+        globalValue: globalRemotes,
+        workspaceValue: [{ name: "ws-only", url: "http://127.0.0.1:4146/v1" }],
+        workspaceFolderValue: folderRemotes,
+      }),
+      update: async (...args: unknown[]) => {
+        updates.push(args);
+      },
+    } as unknown as vscode.WorkspaceConfiguration;
+
+    assert.strictEqual(
+      configWriteTarget(fakeConfig, "remoteUpstreams"),
+      vscode.ConfigurationTarget.WorkspaceFolder,
+    );
+    assert.deepStrictEqual(
+      readConfigAtTarget(
+        fakeConfig,
+        "remoteUpstreams",
+        vscode.ConfigurationTarget.WorkspaceFolder,
+      ),
+      folderRemotes,
+    );
+
+    Object.assign(vscode.workspace, {
+      getConfiguration: () => fakeConfig,
+    });
+    Object.assign(vscode.window, {
+      showInformationMessage: async () => undefined,
+    });
+    const fakeContext = {
+      secrets: {
+        delete: async (key: string) => {
+          deletedSecrets.push(key);
+        },
+      },
+    } as unknown as vscode.ExtensionContext;
+
+    try {
+      await removeRemoteUpstream(fakeContext, "folder-a");
+      assert.deepStrictEqual(updates, [
+        [
+          "remoteUpstreams",
+          [{ name: "folder-b", url: "http://127.0.0.1:4144/v1" }],
+          vscode.ConfigurationTarget.WorkspaceFolder,
+        ],
+      ]);
+      assert.strictEqual(deletedSecrets.length, 1);
+    } finally {
+      Object.assign(vscode.workspace, { getConfiguration: origGetConfig });
+      Object.assign(vscode.window, { showInformationMessage: origInfo });
+    }
   });
 });
 

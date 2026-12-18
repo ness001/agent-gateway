@@ -22,6 +22,22 @@ export function configWriteTarget(
   return vscode.ConfigurationTarget.Global;
 }
 
+/** Reads the value at the given configuration target so read-modify-write preserves that scope. */
+export function readConfigAtTarget<T>(
+  config: vscode.WorkspaceConfiguration,
+  key: string,
+  target: vscode.ConfigurationTarget,
+): T | undefined {
+  const inspected = config.inspect<T>(key);
+  if (target === vscode.ConfigurationTarget.WorkspaceFolder) {
+    return inspected?.workspaceFolderValue;
+  }
+  if (target === vscode.ConfigurationTarget.Workspace) {
+    return inspected?.workspaceValue;
+  }
+  return inspected?.globalValue;
+}
+
 /** Validates a configured release port, falling back to DEFAULT_CONFIG.port. */
 export function readValidPort(value: unknown): number {
   if (
