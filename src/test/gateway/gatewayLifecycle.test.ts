@@ -31,7 +31,9 @@ async function waitFor(check: () => boolean, ms = 5000): Promise<void> {
 
 suite("Gateway lifecycle", () => {
   test("port conflict retries and binds after the owner exits", async () => {
+    let probes = 0;
     const owner = http.createServer((req, res) => {
+      probes += 1;
       res.writeHead(req.url === "/v1/models" ? 200 : 404, {
         "content-type": "application/json",
       });
@@ -43,7 +45,7 @@ suite("Gateway lifecycle", () => {
     const conflicts: string[] = [];
     const gw = new Gateway(fakeContext, {
       readConfig: () => config,
-      portRetryMs: 100,
+      portRetryMs: 50,
     });
     gw.onDidEnterPortConflict((c) => conflicts.push(c.occupant));
     try {
@@ -51,7 +53,8 @@ suite("Gateway lifecycle", () => {
       assert.strictEqual(gw.state, "Port conflict");
       assert.match(gw.health().lastStartupError ?? "", /another local gateway/);
       // Owner is untouched across several retries; notified only once.
-      await new Promise((r) => setTimeout(r, 350));
+      const initialProbes = probes;
+      await waitFor(() => probes >= initialProbes + 2);
       assert.ok(owner.listening);
       assert.deepStrictEqual(conflicts, ["other-gateway"]);
       await new Promise<void>((r) => {

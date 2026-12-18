@@ -33,10 +33,13 @@ windows restart their extension host automatically.
 pwsh -NoProfile -File scripts/run-tests.ps1
 ```
 
-This runs, in order: type checks, ESLint, script tests, the test build, the
-bundle and its load check, the Mocha suite inside VS Code (`pnpm test`,
-extensions disabled) and a bundle size report. CI runs the same
-checks on Windows and Linux.
+This runs, in order: type checks, ESLint, script tests, the test build, log
+level tests, the bundle and its load check, the Mocha suite inside VS Code
+(`pnpm test`, extensions disabled) and the production bundle size budget check.
+For fast iteration on pure-Node unit tests without starting VS Code, run
+`pnpm run build-tests && pnpm run test:node` (or pass a compiled test path to
+`node scripts/run-node-tests.mjs`). CI runs the same full checks on Windows and
+Linux.
 
 ### Live checks
 

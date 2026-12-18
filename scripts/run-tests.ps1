@@ -23,8 +23,9 @@ Write-Host '==> node scripts/check-bundle.mjs' -ForegroundColor Cyan
 & node scripts/check-bundle.mjs
 if ($LASTEXITCODE -ne 0) { Write-Error "check-bundle failed (exit $LASTEXITCODE)"; exit $LASTEXITCODE }
 Invoke-Step 'test' @('test')
-# Report the size of the minified production bundle (informational).
+# Report and enforce the size of the minified production bundle.
 Invoke-Step 'build:prod' @('run', 'build:prod')
 Write-Host '==> node scripts/bundle-budget.mjs' -ForegroundColor Cyan
 & node scripts/bundle-budget.mjs
+if ($LASTEXITCODE -ne 0) { Write-Error "bundle-budget failed (exit $LASTEXITCODE)"; exit $LASTEXITCODE }
 Write-Host 'All extension checks passed.' -ForegroundColor Green
