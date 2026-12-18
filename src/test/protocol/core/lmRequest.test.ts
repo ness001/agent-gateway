@@ -274,6 +274,36 @@ suite("protocol/core/lmRequest", () => {
     assert.deepStrictEqual(custom.modelOptions, { x: "k1" });
   });
 
+  test("forwardOpenAiCache falls back to cacheKey without overriding openAiCache", () => {
+    const fallback = buildLmRequest(fake, req({ cacheKey: "claude-k" }), {
+      forwardOpenAiCache: true,
+    }).options;
+    assert.deepStrictEqual(fallback.modelOptions, {
+      prompt_cache_key: "claude-k",
+    });
+
+    const explicit = buildLmRequest(
+      fake,
+      req({
+        cacheKey: "fallback-k",
+        openAiCache: {
+          prompt_cache_key: "explicit-k",
+          prompt_cache_retention: "24h",
+        },
+      }),
+      { forwardOpenAiCache: true },
+    ).options;
+    assert.deepStrictEqual(explicit.modelOptions, {
+      prompt_cache_key: "explicit-k",
+      prompt_cache_retention: "24h",
+    });
+
+    const empty = buildLmRequest(fake, req(), {
+      forwardOpenAiCache: true,
+    }).options;
+    assert.deepStrictEqual(empty.modelOptions, {});
+  });
+
   test("prompt_cache_key stable across turns", () => {
     const a = buildLmRequest(fake, req({ cacheKey: "conv" })).options
       .modelOptions;

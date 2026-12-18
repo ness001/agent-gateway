@@ -108,6 +108,39 @@ suite("Chat Completions translation", () => {
     });
   }
 
+  test("forwards an explicit Claude cache key unchanged across turns", async () => {
+    const { calls, deps } = setup(() =>
+      sse([{ choices: [{ delta: { content: "ok" }, finish_reason: "stop" }] }]),
+    );
+    const key = "claude-session-key";
+    const first = { role: "user", content: "first turn" };
+    const followUp = [
+      first,
+      { role: "assistant", content: "ok" },
+      { role: "user", content: "second turn" },
+    ];
+    for (const fields of [
+      { messages: [first], prompt_cache_key: key },
+      { messages: followUp, prompt_cache_key: key },
+      { messages: [first] },
+    ]) {
+      const response = await handle(
+        post("/v1/messages", { model: "box--m", max_tokens: 32, ...fields }),
+        deps,
+      );
+      assert.strictEqual(response.status, 200);
+      await response.text();
+    }
+
+    assert.strictEqual(calls.length, 3);
+    assert.strictEqual(calls[0].body.prompt_cache_key, key);
+    assert.strictEqual(calls[1].body.prompt_cache_key, key);
+    assert.strictEqual(Object.hasOwn(calls[2].body, "prompt_cache_key"), false);
+    assert.ok(
+      calls.every(({ body }) => !Object.hasOwn(body, "prompt_cache_retention")),
+    );
+  });
+
   test("Claude breakpoints are not converted into OpenAI cache keys", async () => {
     const { calls, deps } = setup(() =>
       sse([{ choices: [{ delta: { content: "ok" }, finish_reason: "stop" }] }]),

@@ -308,6 +308,10 @@ export function buildModelOptions(
   }
   if (opts.forwardOpenAiCache) {
     Object.assign(mo, req.openAiCache);
+    // Translated clients can supply a session key without OpenAI cache options.
+    if (mo.prompt_cache_key === undefined && req.cacheKey) {
+      mo.prompt_cache_key = req.cacheKey;
+    }
   } else if (req.cacheKey) {
     mo[opts.cacheKeyOption ?? CACHE_ID_OPTION_KEY] = req.cacheKey;
   }

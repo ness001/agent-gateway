@@ -338,8 +338,9 @@ working.
   supports the client's native API to use these features; Gemini cache resources
   must be available to that upstream.
 - Translation to a Chat Completions upstream forwards explicitly supplied
-  `prompt_cache_key` and `prompt_cache_retention` from OpenAI Chat Completions
-  and Responses requests. Whether the upstream honors either field depends on
+  `prompt_cache_key` (from OpenAI Chat Completions, OpenAI Responses, or Claude
+  Messages requests) and `prompt_cache_retention` (from OpenAI Chat Completions
+  and Responses requests). Whether the upstream honors either field depends on
   the provider and model.
 - Claude breakpoints and Gemini cache resources have no equivalent on the
   translated route and are not converted into OpenAI keys or TTLs. Claude
