@@ -7,14 +7,19 @@ import {
 } from "../protocol/hosted/catalog";
 import { DEV_PORT } from "./constant";
 
-/** Update an existing workspace override, otherwise the user preference. */
+/** Update the most specific existing override (folder, then workspace), otherwise the user preference. */
 export function configWriteTarget(
   config: vscode.WorkspaceConfiguration,
   key: string,
 ): vscode.ConfigurationTarget {
-  return config.inspect(key)?.workspaceValue !== undefined
-    ? vscode.ConfigurationTarget.Workspace
-    : vscode.ConfigurationTarget.Global;
+  const inspected = config.inspect(key);
+  if (inspected?.workspaceFolderValue !== undefined) {
+    return vscode.ConfigurationTarget.WorkspaceFolder;
+  }
+  if (inspected?.workspaceValue !== undefined) {
+    return vscode.ConfigurationTarget.Workspace;
+  }
+  return vscode.ConfigurationTarget.Global;
 }
 
 /** Validates a configured release port, falling back to DEFAULT_CONFIG.port. */
