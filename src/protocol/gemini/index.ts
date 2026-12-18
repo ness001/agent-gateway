@@ -146,86 +146,85 @@ async function generate(
     logger: deps.logger,
     deadlineMs: env.deadlineMs,
   });
-  const encoder = new GeminiEncoder({
-    mode: framing,
-    modelVersion: req.echoModel,
-    requestId,
-    includeThoughts: req.echo.includeThoughts === true,
-    maxOutputTokens: req.maxOutputTokens,
-  });
-  // urlContext fetches pages before the model call.
-  let skipModel = false;
-  let fetchedSources: CitationRegistry | undefined;
-  if (req.hosted.some((h) => h.kind === "fetch")) {
-    const abort = new AbortController();
-    scope.onCancel(() => abort.abort());
-    let ctx;
-    try {
-      ctx = await runUrlContext({
-        turns: req.turns,
-        engine: deps.hosted?.fetch,
-        signal: abort.signal,
-        logger: deps.logger,
-        requestId,
-      });
-    } catch (e) {
-      scope.dispose();
-      if (abort.signal.aborted) {
-        return new Response(null, { status: 499 });
+  let streamOwnsScope = false;
+  try {
+    const encoder = new GeminiEncoder({
+      mode: framing,
+      modelVersion: req.echoModel,
+      requestId,
+      includeThoughts: req.echo.includeThoughts === true,
+      maxOutputTokens: req.maxOutputTokens,
+    });
+    // urlContext fetches pages before the model call.
+    let skipModel = false;
+    let fetchedSources: CitationRegistry | undefined;
+    if (req.hosted.some((h) => h.kind === "fetch")) {
+      const abort = new AbortController();
+      scope.onCancel(() => abort.abort());
+      let ctx;
+      try {
+        ctx = await runUrlContext({
+          turns: req.turns,
+          engine: deps.hosted?.fetch,
+          signal: abort.signal,
+          logger: deps.logger,
+          requestId,
+        });
+      } catch (e) {
+        if (abort.signal.aborted) {
+          return new Response(null, { status: 499 });
+        }
+        return geminiErrorResponse(asGatewayError(e), requestId);
       }
-      return geminiErrorResponse(asGatewayError(e), requestId);
-    }
-    encoder.setUrlContext(ctx.urlMetadata);
-    if (ctx.callModel) {
-      fetchedSources = new CitationRegistry();
-      fetchedSources.add(
-        ctx.pages.map((p) => ({ url: p.url, title: p.title })),
-      );
-      req = {
-        ...req,
-        system: [
-          ...req.system,
-          `Content of the URLs in the user's message:
+      encoder.setUrlContext(ctx.urlMetadata);
+      if (ctx.callModel) {
+        fetchedSources = new CitationRegistry();
+        fetchedSources.add(
+          ctx.pages.map((p) => ({ url: p.url, title: p.title })),
+        );
+        req = {
+          ...req,
+          system: [
+            ...req.system,
+            `Content of the URLs in the user's message:
 
 ${pagesToContext(ctx.pages)}`,
-        ],
-      };
-    } else {
-      skipModel = true;
+          ],
+        };
+      } else {
+        skipModel = true;
+      }
     }
-  }
-  const hook = createSearchHook({
-    req,
-    engines: deps.hosted,
-    logger: deps.logger,
-  });
-  const common = {
-    api: env.api,
-    model,
-    req,
-    scope,
-    encoder,
-    logger: deps.logger,
-    journal: deps,
-    hosted: hook ?? (fetchedSources && sourcesHook(fetchedSources)),
-  };
-  if (skipModel) {
-    // No page could be fetched: only ERROR/UNSAFE statuses, no model call.
-    const sink = new CollectSink<string>();
-    encoder.onEvent({ e: "end", reason: "stop" }, sink);
-    encoder.finish(sink);
-    scope.dispose();
-    return new Response(sink.values().join(""), {
-      status: 200,
-      headers: {
-        "content-type": geminiContentType(framing),
-        "x-request-id": requestId,
-      },
+    const hook = createSearchHook({
+      req,
+      engines: deps.hosted,
+      logger: deps.logger,
     });
-  }
-  if (framing === "json") {
-    const sink = new CollectSink<string>();
-    try {
+    const common = {
+      api: env.api,
+      model,
+      req,
+      scope,
+      encoder,
+      logger: deps.logger,
+      journal: deps,
+      hosted: hook ?? (fetchedSources && sourcesHook(fetchedSources)),
+    };
+    if (skipModel) {
+      // No page could be fetched: only ERROR/UNSAFE statuses, no model call.
+      const sink = new CollectSink<string>();
+      encoder.onEvent({ e: "end", reason: "stop" }, sink);
+      encoder.finish(sink);
+      return new Response(sink.values().join(""), {
+        status: 200,
+        headers: {
+          "content-type": geminiContentType(framing),
+          "x-request-id": requestId,
+        },
+      });
+    }
+    if (framing === "json") {
+      const sink = new CollectSink<string>();
       const r = await runTurn({ ...common, sink });
       if (r.outcome === "error" || encoder.error) {
         return geminiErrorResponse(
@@ -243,24 +242,33 @@ ${pagesToContext(ctx.pages)}`,
           "x-request-id": requestId,
         },
       });
-    } finally {
+    }
+    const sink = new SseSink({
+      heartbeatFrame: framing === "sse" ? COMMENT_PING_FRAME : undefined,
+      onCancel: () => scope.cancel(),
+    });
+    streamOwnsScope = true;
+    void runTurn({ ...common, sink })
+      .catch((e: unknown) => {
+        deps.logger?.error(
+          `[${requestId}] gemini stream failed: ${e instanceof Error ? e.name : "unknown"}`,
+        );
+      })
+      .finally(() => {
+        sink.close();
+        scope.dispose();
+      });
+    return new Response(sink.stream, {
+      status: 200,
+      headers: {
+        "content-type": geminiContentType(framing),
+        "cache-control": "no-cache",
+        "x-request-id": requestId,
+      },
+    });
+  } finally {
+    if (!streamOwnsScope) {
       scope.dispose();
     }
   }
-  const sink = new SseSink({
-    heartbeatFrame: framing === "sse" ? COMMENT_PING_FRAME : undefined,
-    onCancel: () => scope.cancel(),
-  });
-  void runTurn({ ...common, sink }).finally(() => {
-    sink.close();
-    scope.dispose();
-  });
-  return new Response(sink.stream, {
-    status: 200,
-    headers: {
-      "content-type": geminiContentType(framing),
-      "cache-control": "no-cache",
-      "x-request-id": requestId,
-    },
-  });
 }

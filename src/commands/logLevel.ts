@@ -1,6 +1,10 @@
 import * as vscode from "vscode";
 
-import { CONFIG_SECTION, type GatewayLogLevel } from "../utils/config";
+import {
+  CONFIG_SECTION,
+  type GatewayLogLevel,
+  configWriteTarget,
+} from "../utils/config";
 
 const LEVELS: GatewayLogLevel[] = ["error", "warning", "info", "debug"];
 
@@ -23,12 +27,11 @@ export async function changeLogLevel(): Promise<void> {
   if (!picked || picked.label === current) {
     return;
   }
-  const inspected = config.inspect<GatewayLogLevel>("logLevel");
-  const target =
-    inspected?.workspaceValue !== undefined
-      ? vscode.ConfigurationTarget.Workspace
-      : vscode.ConfigurationTarget.Global;
-  await config.update("logLevel", picked.label, target);
+  await config.update(
+    "logLevel",
+    picked.label,
+    configWriteTarget(config, "logLevel"),
+  );
   void vscode.window.showInformationMessage(
     `Gateway log level set to ${picked.label}.` +
       (picked.label === "debug"
