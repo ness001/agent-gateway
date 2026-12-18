@@ -1,12 +1,19 @@
 import * as assert from "node:assert/strict";
+import * as vscode from "vscode";
 
 import {
   STATUS_COMMANDS,
   STATUS_GROUPS,
+  showStatus,
   statusItems,
 } from "../../commands/status";
+import type { Gateway } from "../../gateway/gateway";
 import type { HealthSnapshot } from "../../gateway/health";
-import { statusSidebarRows, statusSidebarSections } from "../../views/status";
+import {
+  registerStatusView,
+  statusSidebarRows,
+  statusSidebarSections,
+} from "../../views/status";
 import { statusHtml } from "../../views/statusHtml";
 
 suite("Gateway status sidebar", () => {
@@ -163,6 +170,152 @@ suite("Gateway status sidebar", () => {
         .filter(([, v]) => v === path)
         .map(([k]) => k);
       assert.deepEqual(samePathKeys, [id]);
+    }
+  });
+
+  test("registerStatusView disposes per-view listeners on dispose and re-resolution", () => {
+    const origRegisterProvider = vscode.window.registerWebviewViewProvider;
+    const origRegisterCommand = vscode.commands.registerCommand;
+    let provider: vscode.WebviewViewProvider | undefined;
+    Object.assign(vscode.window, {
+      registerWebviewViewProvider: (
+        _id: string,
+        p: vscode.WebviewViewProvider,
+      ) => {
+        provider = p;
+        return { dispose() {} };
+      },
+    });
+    Object.assign(vscode.commands, {
+      registerCommand: () => ({ dispose() {} }),
+    });
+    const subscriptions: vscode.Disposable[] = [];
+    const gw = {
+      health: () =>
+        ({
+          status: "Ready",
+          bridgeVersion: "0.24.0",
+          listener: { active: true, address: "http://127.0.0.1:24444" },
+          copilot: { installed: true, active: true },
+          modelCount: 2,
+          remotes: [],
+          fallbackModel: null,
+          lastStartupError: null,
+        }) as unknown as HealthSnapshot,
+      nativeModels: () => [{}, {}],
+      onDidChangeStatus: () => ({ dispose() {} }),
+    } as unknown as Gateway;
+
+    const makeView = () => {
+      let disposedCount = 0;
+      let disposeCallback: (() => void) | undefined;
+      const track = () => ({
+        dispose() {
+          disposedCount += 1;
+        },
+      });
+      const view = {
+        visible: false,
+        webview: {
+          options: {},
+          html: "",
+          postMessage: async () => true,
+          onDidReceiveMessage: () => track(),
+        },
+        onDidChangeVisibility: () => track(),
+        onDidDispose: (cb: () => void) => {
+          disposeCallback = cb;
+          return track();
+        },
+      } as unknown as vscode.WebviewView;
+      return {
+        view,
+        get disposedCount() {
+          return disposedCount;
+        },
+        triggerDispose() {
+          disposeCallback?.();
+        },
+      };
+    };
+
+    try {
+      registerStatusView(
+        { subscriptions } as unknown as vscode.ExtensionContext,
+        gw,
+      );
+      assert.ok(provider, "provider registered");
+      const baseSubscriptions = subscriptions.length;
+
+      const first = makeView();
+      provider.resolveWebviewView(
+        first.view,
+        {} as vscode.WebviewViewResolveContext,
+        {} as vscode.CancellationToken,
+      );
+      assert.equal(subscriptions.length, baseSubscriptions);
+      first.triggerDispose();
+      assert.equal(first.disposedCount, 3);
+
+      const second = makeView();
+      provider.resolveWebviewView(
+        second.view,
+        {} as vscode.WebviewViewResolveContext,
+        {} as vscode.CancellationToken,
+      );
+      assert.equal(subscriptions.length, baseSubscriptions);
+      second.triggerDispose();
+      assert.equal(second.disposedCount, 3);
+    } finally {
+      for (const s of subscriptions) {
+        s.dispose();
+      }
+      Object.assign(vscode.window, {
+        registerWebviewViewProvider: origRegisterProvider,
+      });
+      Object.assign(vscode.commands, {
+        registerCommand: origRegisterCommand,
+      });
+    }
+  });
+
+  test("showStatus uses shared gateway modelCount in multi-window mode", async () => {
+    const origShowQuickPick = vscode.window.showQuickPick;
+    let captured: readonly vscode.QuickPickItem[] = [];
+    Object.assign(vscode.window, {
+      showQuickPick: async (items: readonly vscode.QuickPickItem[]) => {
+        captured = items;
+        return undefined;
+      },
+    });
+    const gw = {
+      health: () =>
+        ({
+          status: "Running in another window",
+          sharedStatus: "Ready",
+          bridgeVersion: "0.24.0",
+          buildTime: "unbundled",
+          vscodeVersion: "1.140.0",
+          listener: { active: true, address: "http://127.0.0.1:24444" },
+          copilot: { installed: true, active: true },
+          modelCount: 11,
+          lastDiscoveryTime: null,
+          lastStartupError: null,
+          remotes: [],
+          fallbackModel: null,
+          fallbackModelSource: null,
+          errors: { counts: {}, recent: [] },
+        }) as unknown as HealthSnapshot,
+      nativeModels: () => [{ id: "local-only" }],
+    } as unknown as Gateway;
+    try {
+      await showStatus(gw);
+      assert.ok(
+        captured.some((i) => i.label === "Available models: 11"),
+        `expected shared model count 11, got: ${captured.map((i) => i.label).join(", ")}`,
+      );
+    } finally {
+      Object.assign(vscode.window, { showQuickPick: origShowQuickPick });
     }
   });
 });

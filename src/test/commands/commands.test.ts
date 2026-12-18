@@ -166,9 +166,30 @@ suite("commands/status", () => {
       }),
     );
     const labels = items.map((i) => i.label);
+    assert.deepStrictEqual(labels.slice(0, 8), [
+      "Gateway: Ready",
+      "Extension version: 1",
+      "Copilot Chat: Active",
+      "Listener: http://127.0.0.1:4141",
+      "Available models: 3",
+      "Last startup error: boom",
+      "$(debug-restart) Restart gateway",
+      "Agent Setup",
+    ]);
     assert.ok(labels.includes("Remote a: ready, 2 models"));
     assert.ok(labels.includes("Remote b: skipped: 401"));
-    assert.ok(labels.includes("Last startup error: boom"));
+    assert.ok(
+      labels.indexOf("Fallback model: gpt-6-astra") >
+        labels.indexOf("Agent Setup"),
+    );
+    assert.ok(
+      labels.indexOf("Remote a: ready, 2 models") >
+        labels.indexOf("Connections"),
+    );
+    assert.ok(
+      labels.findIndex((l) => l.startsWith("Dev tunnel sharing:")) >
+        labels.indexOf("Connections"),
+    );
     assert.ok(!labels.includes("502 upstream m"));
     assert.ok(!items.some((i) => i.description?.startsWith("request ")));
     assert.ok(!items.some((i) => i.url));

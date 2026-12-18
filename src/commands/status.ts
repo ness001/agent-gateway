@@ -221,14 +221,46 @@ export function statusItems(
   sharing: DevTunnelSharingState = devTunnelSharingState(),
 ): StatusItem[] {
   const restartItem = statusActionItem("restart", h, logLevel, sharing)!;
+  const groupDetails: Partial<Record<(typeof STATUS_GROUPS)[number]["id"], StatusItem[]>> = {
+    agentSetup: [
+      h.fallbackModel
+        ? {
+            label: `Fallback model: ${h.fallbackModel}`,
+            description: h.fallbackModelSource ?? undefined,
+          }
+        : { label: "Fallback model: None" },
+    ],
+    connections: [
+      {
+        label: `Dev tunnel sharing: ${devTunnelSharingText(sharing)}`,
+        description: sharing.url,
+        detail:
+          sharing.status === "connected"
+            ? "Last connection check succeeded."
+            : sharing.status === "checkFailed"
+              ? sharing.reason
+              : undefined,
+      },
+      ...h.remotes.map((r) => ({
+        label: `Remote ${r.name}: ${remoteStateText(r)}`,
+      })),
+    ],
+  };
   const groupedActions: StatusItem[] = STATUS_GROUPS.flatMap((group) => {
     const items = group.actions
       .map((action) => statusActionItem(action, h, logLevel, sharing))
       .filter((item): item is StatusItem => item !== undefined);
-    return [{ label: group.label, separator: true }, ...items];
+    return [
+      { label: group.label, separator: true },
+      ...(groupDetails[group.id] ?? []),
+      ...items,
+    ];
   });
   return [
     { label: `Gateway: ${h.status}` },
+    ...(h.sharedStatus
+      ? [{ label: `Active gateway: ${h.sharedStatus}` }]
+      : []),
     { label: `Extension version: ${h.bridgeVersion}` },
     {
       label: `Copilot Chat: ${copilotStatusText(h.copilot)}`,
@@ -243,25 +275,6 @@ export function statusItems(
     ...(h.lastStartupError
       ? [{ label: `Last startup error: ${h.lastStartupError}` }]
       : []),
-    {
-      label: `Dev tunnel sharing: ${devTunnelSharingText(sharing)}`,
-      description: sharing.url,
-      detail:
-        sharing.status === "connected"
-          ? "Last connection check succeeded."
-          : sharing.status === "checkFailed"
-            ? sharing.reason
-            : undefined,
-    },
-    h.fallbackModel
-      ? {
-          label: `Fallback model: ${h.fallbackModel}`,
-          description: h.fallbackModelSource ?? undefined,
-        }
-      : { label: "Fallback model: None" },
-    ...h.remotes.map((r) => ({
-      label: `Remote ${r.name}: ${remoteStateText(r)}`,
-    })),
     restartItem,
     ...groupedActions,
   ];
