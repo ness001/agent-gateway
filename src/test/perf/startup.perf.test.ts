@@ -10,7 +10,7 @@ import { budgetFor, record } from "./results";
 const REPO = path.resolve(__dirname, "..", "..", "..");
 const BUNDLE = path.join(REPO, "dist", "extension.cjs");
 const PROBE = path.join(REPO, "src", "test", "perf", "fixtures", "startup.cjs");
-const RUNS = 5;
+const RUNS = 20;
 
 async function freePort(): Promise<number> {
   const s = http.createServer();

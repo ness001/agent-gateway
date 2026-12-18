@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { packageOf, summarize } from "./bundle-budget.mjs";
+import { checkBudget, packageOf, summarize } from "./bundle-budget.mjs";
 
 test("packageOf handles scoped, nested and app inputs", () => {
   assert.equal(
@@ -31,4 +31,10 @@ test("summarize sorts inputs and sums per package", () => {
     { name: "z", bytes: 11 },
     { name: "(app)", bytes: 5 },
   ]);
+});
+
+test("checkBudget passes at or below ceiling and fails above", () => {
+  assert.equal(checkBudget(450_000, 700_000).ok, true);
+  assert.equal(checkBudget(700_000, 700_000).ok, true);
+  assert.equal(checkBudget(700_001, 700_000).ok, false);
 });

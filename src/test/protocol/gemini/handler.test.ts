@@ -72,7 +72,11 @@ async function* parts(list: unknown[]): AsyncIterable<unknown> {
   }
 }
 
-function setup(model: Fake | undefined, deadlineMs?: number) {
+function setup(
+  model: Fake | undefined,
+  deadlineMs?: number,
+  timers?: GeminiEnv["timers"],
+) {
   const logs: string[] = [];
   const errs: string[] = [];
   const log = (m: string) => logs.push(m);
@@ -85,6 +89,7 @@ function setup(model: Fake | undefined, deadlineMs?: number) {
   const env: GeminiEnv = {
     api,
     deadlineMs,
+    timers,
     createSource: () => {
       const token = { isCancellationRequested: false };
       return {
@@ -336,16 +341,42 @@ suite("protocol/gemini handler", () => {
   });
 
   test("timeout returns 504 DEADLINE_EXCEEDED", async () => {
-    const s = setup(
-      fake(async function* (t) {
-        while (!t.isCancellationRequested) {
-          await new Promise((r) => setTimeout(r, 5));
+    let releaseStream!: () => void;
+    const streamGate = new Promise<void>((r) => {
+      releaseStream = r;
+    });
+    let onDeadlineScheduled!: (fn: () => void) => void;
+    const deadlineReady = new Promise<() => void>((r) => {
+      onDeadlineScheduled = r;
+    });
+    const timers = {
+      setTimeout(fn: () => void, ms: number) {
+        const entry = { fn, ms, cleared: false };
+        if (ms === 20) {
+          onDeadlineScheduled(fn);
         }
+        return entry;
+      },
+      clearTimeout(handle: unknown) {
+        const entry = handle as { cleared: boolean } | undefined;
+        if (entry) {
+          entry.cleared = true;
+        }
+      },
+    };
+    const s = setup(
+      fake(async function* () {
+        await streamGate;
         yield new TextPart("late");
       }),
       20,
+      timers,
     );
-    const r = await s.call("generateContent", userHi);
+    const pending = s.call("generateContent", userHi);
+    const fireDeadline = await deadlineReady;
+    fireDeadline();
+    releaseStream();
+    const r = await pending;
     assert.strictEqual(r.status, 504);
     const j = (await r.json()) as { error: { status: string } };
     assert.strictEqual(j.error.status, "DEADLINE_EXCEEDED");
@@ -357,7 +388,7 @@ suite("protocol/gemini handler", () => {
       fake(async function* (t) {
         yield new TextPart("a");
         ac.abort();
-        await new Promise((r) => setTimeout(r, 5));
+        await new Promise<void>((r) => setImmediate(r));
         if (!t.isCancellationRequested) {
           yield new TextPart("b");
         }

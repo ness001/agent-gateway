@@ -17,7 +17,12 @@ import {
 } from "../hosted";
 import { BodyError, readJson } from "../http/body";
 import { type CancellationSourceLike, RequestScope } from "../http/scope";
-import { COMMENT_PING_FRAME, CollectSink, SseSink } from "../http/sink";
+import {
+  COMMENT_PING_FRAME,
+  CollectSink,
+  SseSink,
+  type TimerApi,
+} from "../http/sink";
 import { decodeGeminiRequest } from "./decode";
 import { GeminiEncoder, geminiContentType } from "./encode";
 import {
@@ -34,6 +39,7 @@ export interface GeminiEnv {
   api: LmApi;
   createSource(): CancellationSourceLike;
   deadlineMs?: number;
+  timers?: TimerApi;
 }
 
 let cachedEnv: GeminiEnv | undefined;
@@ -145,6 +151,7 @@ async function generate(
     createSource: env.createSource,
     logger: deps.logger,
     deadlineMs: env.deadlineMs,
+    timers: env.timers,
   });
   let streamOwnsScope = false;
   try {
@@ -245,6 +252,7 @@ ${pagesToContext(ctx.pages)}`,
     }
     const sink = new SseSink({
       heartbeatFrame: framing === "sse" ? COMMENT_PING_FRAME : undefined,
+      timers: env.timers,
       onCancel: () => scope.cancel(),
     });
     streamOwnsScope = true;

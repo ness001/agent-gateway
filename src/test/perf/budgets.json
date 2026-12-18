@@ -1,4 +1,5 @@
 {
+  "bundle": { "maxBytes": 716800 },
   "startup": { "requireP95Ms": 1000, "activateToHealthP95Ms": 500 },
   "small": { "requestP95Ms": 25, "chunkP95Ms": 10, "nonStreamP95Ms": 150 },
   "large": { "requestP95Ms": 150, "chunkP95Ms": 10, "nonStreamP95Ms": 400 }

@@ -1,9 +1,16 @@
 import { randomBytes } from "node:crypto";
 
+export interface SidebarRow {
+  id: string;
+  label: string;
+  value: string;
+  action?: string;
+}
+
 export interface SidebarSection {
   id: string;
   label: string;
-  rows: { id: string; label: string; value: string; action?: string }[];
+  rows: SidebarRow[];
 }
 
 /** Dynamic values are sent as messages and assigned with textContent, never HTML. */

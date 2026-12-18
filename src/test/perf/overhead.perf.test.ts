@@ -20,8 +20,8 @@ import { budgetFor, record } from "./results";
 const MODEL = "perf-model";
 const CHUNKS = 20;
 const SIZES = {
-  small: { history: 0, runs: 20 },
-  large: { history: 200, runs: 12 },
+  small: { history: 0, runs: 25 },
+  large: { history: 200, runs: 20 },
 };
 
 interface Timing {

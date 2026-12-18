@@ -583,11 +583,15 @@ suite("protocol/anthropic handler", () => {
   test("client abort cancels upstream; no message_stop", async () => {
     const ac = new AbortController();
     let tok: { isCancellationRequested: boolean } | undefined;
+    let releaseStream!: () => void;
+    const streamGate = new Promise<void>((r) => {
+      releaseStream = r;
+    });
     const m = fakeModel((t) => {
       tok = t;
       return (async function* () {
         yield new TextPart("a");
-        await new Promise((r) => setTimeout(r, 20));
+        await streamGate;
         yield new TextPart("b");
       })();
     });
@@ -602,7 +606,7 @@ suite("protocol/anthropic handler", () => {
     await reader.read();
     ac.abort();
     await reader.cancel();
-    await new Promise((r) => setTimeout(r, 40));
+    releaseStream();
     assert.strictEqual(tok?.isCancellationRequested, true);
   });
 
@@ -745,9 +749,28 @@ suite("protocol/anthropic handler", () => {
   });
 
   test("heartbeat writes event: ping during silence", async () => {
+    let releaseChunk!: () => void;
+    const chunkGate = new Promise<void>((r) => {
+      releaseChunk = r;
+    });
+    const scheduled: Array<{ fn: () => void; ms: number; cleared: boolean }> =
+      [];
+    const timers = {
+      setTimeout(fn: () => void, ms: number) {
+        const entry = { fn, ms, cleared: false };
+        scheduled.push(entry);
+        return entry;
+      },
+      clearTimeout(handle: unknown) {
+        const entry = handle as { cleared: boolean } | undefined;
+        if (entry) {
+          entry.cleared = true;
+        }
+      },
+    };
     const m = fakeModel(() =>
       (async function* () {
-        await new Promise((r) => setTimeout(r, 40));
+        await chunkGate;
         yield new TextPart("a");
       })(),
     );
@@ -756,9 +779,14 @@ suite("protocol/anthropic handler", () => {
       route,
       deps(m),
       "r",
-      runtime({ heartbeatMs: 10 }),
+      runtime({ heartbeatMs: 10, timers }),
     );
-    const frames = parseSse(await res.text());
+    const textPromise = res.text();
+    const heartbeat = scheduled.find((entry) => entry.ms === 10);
+    assert.ok(heartbeat, "heartbeat timer should be scheduled");
+    heartbeat.fn();
+    releaseChunk();
+    const frames = parseSse(await textPromise);
     assert.ok(frames.some((f) => f.event === "ping" && f.data.type === "ping"));
     assert.strictEqual(frames[frames.length - 1].event, "message_stop");
   });

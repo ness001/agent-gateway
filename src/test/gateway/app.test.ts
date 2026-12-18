@@ -970,7 +970,7 @@ suite("Gateway app", () => {
     const line = h.logs.find((l) => l.includes("/v1/messages"))!;
     assert.match(
       line,
-      /anthropic POST \/v1\/messages model="gpt-5" status=200 \d+ms/,
+      /anthropic POST "\/v1\/messages" model="gpt-5" status=200 \d+ms/,
     );
     assert.ok(!h.logs.join("\n").includes("PRIVATE"));
   });
