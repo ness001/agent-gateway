@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.24.1](https://github.com/ness001/agent-gateway/compare/v0.24.0...v0.24.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* add pure-Node test runner, remove TreeDataProvider scaffolding, enforce bundle budget, and make timers deterministic (round 4) ([d1b2a2f](https://github.com/ness001/agent-gateway/commit/d1b2a2fc795e39f0181bc4025a3a981c7940640d))
+* cycle-safe test:node discovery, real --bail, statusItems ordering, and F-09/F-13 tests (round 6) ([c6d7208](https://github.com/ness001/agent-gateway/commit/c6d7208954f163740d5c91b18e25b35f51f9333c))
+* enforce bundle-budget exit in run-tests.ps1, remove lifecycle sleep, and document test:node (round 5) ([cae82da](https://github.com/ness001/agent-gateway/commit/cae82da23886ffdcfce2752d0ca32c8a01caf465))
+* forward explicit Claude prompt_cache_key on translated Chat Completions route ([a56cf9b](https://github.com/ness001/agent-gateway/commit/a56cf9bbb2d6a36818a1b55edae866ec188bc540))
+* harden gemini RequestScope disposal and unify logLevel config target (round 3) ([1ea95ac](https://github.com/ness001/agent-gateway/commit/1ea95acc650813932f8f2a972d422f7f11fa8cd8))
+* honor workspaceFolderValue in configWriteTarget (round 7) ([7af1fbe](https://github.com/ness001/agent-gateway/commit/7af1fbeaac1da679ddc8844f932974b3fcd98443))
+* read remoteUpstreams from the matching ConfigurationTarget scope (round 8) ([0bde22a](https://github.com/ness001/agent-gateway/commit/0bde22a34c13f6585c1afb0331d3d715441b2f67))
+* resolve high-severity audit findings ([70ffb1f](https://github.com/ness001/agent-gateway/commit/70ffb1ff5359380dbde642d5f9a6d1e3dc154c9a))
+* resolve medium and low audit findings (round 2) ([c0f9b40](https://github.com/ness001/agent-gateway/commit/c0f9b40945f1f5a1f80d7ae6f50c580e27e3ba3a))
+
 ## [0.24.0](https://github.com/ness001/agent-gateway/compare/v0.23.2...v0.24.0) (2026-12-16)
 
 
