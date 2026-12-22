@@ -555,44 +555,20 @@ export async function runClientConfiguration(
   if (clipboard) {
     await vscode.env.clipboard.writeText(clipboard);
   }
-  const md = [
-    `# ${verb}`,
-    "",
-    ...plans.flatMap(([a, p]) => [
-      `## ${a.label}`,
-      "",
-      ...p.summary.map((s) => `- ${s}`),
-      ...(p.manualSteps?.length
-        ? [
-            "",
-            "Manual steps:",
-            "",
-            ...p.manualSteps.map((s, i) => `${i + 1}. ${s}`),
-          ]
-        : []),
-      ...(p.afterApply && mode === "configure"
-        ? ["", `**Next:** ${p.afterApply}`]
-        : []),
-      "",
-    ]),
-    ...(failures.length
-      ? ["## Skipped", "", ...failures.map((f) => `- ${f}`), ""]
-      : []),
-    ...(backups.length
-      ? ["## Backups", "", ...backups.map((b) => `- ${b}`), ""]
-      : []),
-    ...(clipboard
-      ? ["Manual-step values were copied to the clipboard.", ""]
-      : []),
-  ].join("\n");
-  await vscode.commands.executeCommand(
-    "markdown.showPreview",
-    previewUri(`${verb.toLowerCase().replace(/\s+/g, "-")}.md`, md),
-  );
+  const failureSummary = failures.join("; ");
+  if (failures.length > 0) {
+    logger.warn(`${verb}: skipped ${failureSummary}.`);
+  }
   logger.info(
-    `${verb}: ${plans.map(([a]) => a.id).join(", ")}; ${changed.length} file(s) changed, ${backups.length} backup(s).`,
+    `${verb}: ${plans.map(([a]) => a.id).join(", ")}; ${changed.length} file(s) changed, ${backups.length} backup(s)${failures.length ? `, ${failures.length} failed` : ""}.`,
   );
+  if (plans.length === 0 && failures.length > 0) {
+    void vscode.window.showWarningMessage(
+      `${verb} failed: ${failureSummary}.`,
+    );
+    return;
+  }
   void vscode.window.showInformationMessage(
-    `${verb}: ${changed.length} file(s) updated${clipboard ? "; manual-step values copied to clipboard" : ""}.`,
+    `${verb}: ${changed.length} file(s) updated${clipboard ? "; manual-step values copied to clipboard" : ""}${failures.length ? `; skipped ${failureSummary}` : ""}.`,
   );
 }

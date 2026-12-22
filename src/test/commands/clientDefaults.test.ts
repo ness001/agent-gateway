@@ -1,4 +1,7 @@
 import * as assert from "node:assert/strict";
+import * as fs from "node:fs/promises";
+import * as os from "node:os";
+import * as path from "node:path";
 import * as vscode from "vscode";
 
 import { clineAdapter } from "../../clients/cline";
@@ -371,4 +374,274 @@ suite("shared client defaults", () => {
       }
     });
   }
+
+  for (const scenario of [
+    {
+      name: "configure with changes",
+      mode: "configure" as const,
+      withChanges: true,
+    },
+    {
+      name: "configure with zero changes",
+      mode: "configure" as const,
+      withChanges: false,
+    },
+    {
+      name: "unconfigure",
+      mode: "unconfigure" as const,
+      withChanges: true,
+    },
+  ]) {
+    test(`runClientConfiguration skips post-apply markdown preview for ${scenario.name}`, async () => {
+      const adapters = ALL_CLIENT_ADAPTERS as ClientAdapter[];
+      const originalAdapters = [...adapters];
+      const quickPick = vscode.window.showQuickPick;
+      const createQuickPick = vscode.window.createQuickPick;
+      const info = vscode.window.showInformationMessage;
+      const warning = vscode.window.showWarningMessage;
+      const error = vscode.window.showErrorMessage;
+      const execute = vscode.commands.executeCommand;
+      const executed: { id: string; args: unknown[] }[] = [];
+      const infoMessages: string[] = [];
+      const warningMessages: string[] = [];
+      const writes: unknown[][] = [];
+      const tmpDir = await fs.mkdtemp(
+        path.join(os.tmpdir(), "agent-gateway-no-md-"),
+      );
+      const targetPath = path.join(tmpDir, "config.json");
+      await fs.writeFile(targetPath, "{\"model\":\"old\"}", "utf8");
+      const adapter: ClientAdapter = {
+        id: "test-no-md",
+        label: "Test Client",
+        discovery: "auto",
+        detectPaths: () => [],
+        configPaths: () => [targetPath],
+        plan: () => ({
+          changes: scenario.withChanges
+            ? [
+                {
+                  path: targetPath,
+                  before: "{\"model\":\"old\"}",
+                  after: "{\"model\":\"z-model\"}",
+                },
+              ]
+            : [],
+          summary: ["Updated model"],
+          afterApply: "Restart client",
+        }),
+        unplan: () => ({
+          changes: [
+            {
+              path: targetPath,
+              before: "{\"model\":\"old\"}",
+              after: "{}",
+            },
+          ],
+          summary: ["Removed gateway"],
+        }),
+      };
+      adapters.splice(0, adapters.length, adapter);
+      Object.assign(vscode.window, {
+        createQuickPick: () => {
+          const accept = new vscode.EventEmitter<void>();
+          const hide = new vscode.EventEmitter<void>();
+          const button = new vscode.EventEmitter<unknown>();
+          return {
+            items: [],
+            selectedItems: [],
+            onDidAccept: accept.event,
+            onDidHide: hide.event,
+            onDidTriggerItemButton: button.event,
+            show() {
+              this.selectedItems = [this.items[0]];
+              accept.fire();
+            },
+            hide() {
+              hide.fire();
+            },
+            dispose() {
+              accept.dispose();
+              hide.dispose();
+              button.dispose();
+            },
+          };
+        },
+        showQuickPick: async () => ({ label: "z-model" }),
+        showInformationMessage: async (
+          message: string,
+          options?: unknown,
+          apply?: string,
+        ) => {
+          if (options && apply) {
+            return apply;
+          }
+          infoMessages.push(message);
+          return undefined;
+        },
+        showWarningMessage: async (message: string) => {
+          warningMessages.push(message);
+          return undefined;
+        },
+        showErrorMessage: async () => undefined,
+      });
+      Object.assign(vscode.commands, {
+        executeCommand: async (id: string, ...args: unknown[]) => {
+          executed.push({ id, args });
+          return undefined;
+        },
+      });
+      const context = {
+        secrets: { get: async () => undefined },
+        globalState: {
+          get: () => "claude-model",
+          update: async (...args: unknown[]) => {
+            writes.push(args);
+          },
+        },
+      } as unknown as vscode.ExtensionContext;
+      const gateway = {
+        port: 24444,
+        nativeModels: () =>
+          models.map((model) => ({ ...model, supportedReasoningLevels: [] })),
+      } as unknown as Gateway;
+      try {
+        await runClientConfiguration(context, gateway, scenario.mode);
+        assert.equal(
+          executed.some((c) => c.id === "markdown.showPreview"),
+          false,
+        );
+        assert.equal(
+          executed.some((c) =>
+            c.args.some(
+              (arg) =>
+                arg instanceof vscode.Uri &&
+                arg.path.toLowerCase().endsWith(".md"),
+            ),
+          ),
+          false,
+        );
+        assert.equal(warningMessages.length, 0);
+        assert.equal(infoMessages.length, 1);
+        assert.match(
+          infoMessages[0],
+          scenario.withChanges ? /1 file\(s\) updated/ : /0 file\(s\) updated/,
+        );
+        assert.deepEqual(
+          writes,
+          scenario.mode === "configure"
+            ? [[CLIENT_DEFAULTS.modelStateKey, "z-model"]]
+            : [],
+        );
+      } finally {
+        adapters.splice(0, adapters.length, ...originalAdapters);
+        Object.assign(vscode.window, {
+          showQuickPick: quickPick,
+          createQuickPick,
+          showInformationMessage: info,
+          showWarningMessage: warning,
+          showErrorMessage: error,
+        });
+        Object.assign(vscode.commands, { executeCommand: execute });
+        await fs.rm(tmpDir, { recursive: true, force: true });
+      }
+    });
+  }
+
+  test("runClientConfiguration warns when all selected adapters fail without opening markdown preview", async () => {
+    const adapters = ALL_CLIENT_ADAPTERS as ClientAdapter[];
+    const originalAdapters = [...adapters];
+    const quickPick = vscode.window.showQuickPick;
+    const createQuickPick = vscode.window.createQuickPick;
+    const info = vscode.window.showInformationMessage;
+    const warning = vscode.window.showWarningMessage;
+    const execute = vscode.commands.executeCommand;
+    const executed: string[] = [];
+    const infoMessages: string[] = [];
+    const warningMessages: string[] = [];
+    adapters.splice(0, adapters.length, {
+      id: "blocked-client",
+      label: "Blocked Client",
+      discovery: "auto",
+      detectPaths: () => [],
+      configPaths: () => [],
+      plan: () => ({
+        changes: [],
+        summary: [],
+        blocked: "Invalid JSON in config",
+      }),
+      unplan: () => ({ changes: [], summary: [] }),
+    });
+    Object.assign(vscode.window, {
+      createQuickPick: () => {
+        const accept = new vscode.EventEmitter<void>();
+        const hide = new vscode.EventEmitter<void>();
+        const button = new vscode.EventEmitter<unknown>();
+        return {
+          items: [],
+          selectedItems: [],
+          onDidAccept: accept.event,
+          onDidHide: hide.event,
+          onDidTriggerItemButton: button.event,
+          show() {
+            this.selectedItems = [this.items[0]];
+            accept.fire();
+          },
+          hide() {
+            hide.fire();
+          },
+          dispose() {
+            accept.dispose();
+            hide.dispose();
+            button.dispose();
+          },
+        };
+      },
+      showQuickPick: async () => ({ label: "z-model" }),
+      showInformationMessage: async (message: string) => {
+        infoMessages.push(message);
+        return undefined;
+      },
+      showWarningMessage: async (message: string) => {
+        warningMessages.push(message);
+        return undefined;
+      },
+    });
+    Object.assign(vscode.commands, {
+      executeCommand: async (id: string) => {
+        executed.push(id);
+        return undefined;
+      },
+    });
+    const context = {
+      secrets: { get: async () => undefined },
+      globalState: {
+        get: () => "claude-model",
+        update: async () => undefined,
+      },
+    } as unknown as vscode.ExtensionContext;
+    const gateway = {
+      port: 24444,
+      nativeModels: () =>
+        models.map((model) => ({ ...model, supportedReasoningLevels: [] })),
+    } as unknown as Gateway;
+    try {
+      await runClientConfiguration(context, gateway, "configure");
+      assert.deepEqual(executed, []);
+      assert.deepEqual(infoMessages, []);
+      assert.equal(warningMessages.length, 1);
+      assert.match(
+        warningMessages[0],
+        /Blocked Client: Invalid JSON in config/,
+      );
+    } finally {
+      adapters.splice(0, adapters.length, ...originalAdapters);
+      Object.assign(vscode.window, {
+        showQuickPick: quickPick,
+        createQuickPick,
+        showInformationMessage: info,
+        showWarningMessage: warning,
+      });
+      Object.assign(vscode.commands, { executeCommand: execute });
+    }
+  });
 });
