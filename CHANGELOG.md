@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.2](https://github.com/ness001/agent-gateway/compare/v0.24.1...v0.24.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* remove post-configuration markdown preview for coding agents ([#89](https://github.com/ness001/agent-gateway/issues/89)) ([ea5df0a](https://github.com/ness001/agent-gateway/commit/ea5df0a2f7b0658e0f9abbcf32f97b654685ef7f))
+
 ## [0.24.1](https://github.com/ness001/agent-gateway/compare/v0.24.0...v0.24.1) (2026-12-19)
 
 
