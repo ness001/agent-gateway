@@ -6,6 +6,7 @@ import type {
   CoreRequest,
   HostedSearchTool,
   HostedTool,
+  ImagePart,
   Part,
   TextPart,
   ToolDef,
@@ -128,6 +129,89 @@ function decodeResponseContent(resp: unknown): TextPart[] {
   return [{ type: "text", text }];
 }
 
+function decodeFileData(
+  fd: unknown,
+  path: string,
+  logger?: CoreLogger,
+): TextPart {
+  if (!isObj(fd)) {
+    throw bad(path, "expected object");
+  }
+  // File references are never fetched; the model gets them as text.
+  return describedPart(
+    {
+      type: "fileData",
+      fileUri: fd.fileUri ?? fd.file_uri,
+      mimeType: fd.mimeType ?? fd.mime_type,
+    },
+    "gemini",
+    logger,
+  );
+}
+
+function decodeInlineData(
+  inline: unknown,
+  path: string,
+  logger?: CoreLogger,
+): ImagePart {
+  if (!isObj(inline) || typeof inline.data !== "string") {
+    throw bad(`${path}.data`, "expected base64 string");
+  }
+  const mime = inline.mimeType ?? inline.mime_type;
+  try {
+    const img = decodeImage(inline.data, {
+      declaredMime: typeof mime === "string" ? mime : undefined,
+      param: path,
+      logger,
+    });
+    return { type: "image", mime: img.mime, data: img.bytes };
+  } catch (e) {
+    if (e instanceof ImageInputError) {
+      throw new GatewayError("invalid_request", e.message, {
+        param: e.info.param ?? path,
+      });
+    }
+    throw e;
+  }
+}
+
+function decodeFunctionResponseParts(
+  raw: unknown,
+  path: string,
+  logger?: CoreLogger,
+): Array<TextPart | ImagePart> {
+  if (raw === undefined || raw === null) {
+    return [];
+  }
+  if (!Array.isArray(raw)) {
+    throw bad(path, "expected array");
+  }
+  const out: Array<TextPart | ImagePart> = [];
+  raw.forEach((item, i) => {
+    const pPath = `${path}[${i}]`;
+    if (!isObj(item)) {
+      throw bad(pPath, "expected object");
+    }
+    const fd = item.fileData ?? item.file_data;
+    if (fd !== undefined) {
+      out.push(decodeFileData(fd, `${pPath}.fileData`, logger));
+      return;
+    }
+    const inline = item.inlineData ?? item.inline_data;
+    if (inline !== undefined) {
+      out.push(decodeInlineData(inline, `${pPath}.inlineData`, logger));
+      return;
+    }
+    if (item.text !== undefined) {
+      if (typeof item.text !== "string") {
+        throw bad(`${pPath}.text`, "expected string");
+      }
+      out.push({ type: "text", text: item.text });
+    }
+  });
+  return out;
+}
+
 function decodePart(
   p: unknown,
   path: string,
@@ -139,41 +223,11 @@ function decodePart(
   }
   const fd = p.fileData ?? p.file_data;
   if (fd !== undefined) {
-    if (!isObj(fd)) {
-      throw bad(`${path}.fileData`, "expected object");
-    }
-    // File references are never fetched; the model gets them as text.
-    return describedPart(
-      {
-        type: "fileData",
-        fileUri: fd.fileUri ?? fd.file_uri,
-        mimeType: fd.mimeType ?? fd.mime_type,
-      },
-      "gemini",
-      logger,
-    );
+    return decodeFileData(fd, `${path}.fileData`, logger);
   }
   const inline = p.inlineData ?? p.inline_data;
   if (inline !== undefined) {
-    if (!isObj(inline) || typeof inline.data !== "string") {
-      throw bad(`${path}.inlineData.data`, "expected base64 string");
-    }
-    const mime = inline.mimeType ?? inline.mime_type;
-    try {
-      const img = decodeImage(inline.data, {
-        declaredMime: typeof mime === "string" ? mime : undefined,
-        param: `${path}.inlineData`,
-        logger,
-      });
-      return { type: "image", mime: img.mime, data: img.bytes };
-    } catch (e) {
-      if (e instanceof ImageInputError) {
-        throw new GatewayError("invalid_request", e.message, {
-          param: e.info.param ?? `${path}.inlineData`,
-        });
-      }
-      throw e;
-    }
+    return decodeInlineData(inline, `${path}.inlineData`, logger);
   }
   const fc = p.functionCall ?? p.function_call;
   if (fc !== undefined) {
@@ -198,11 +252,19 @@ function decodePart(
     const resp = fr.response;
     const isError =
       isObj(resp) && resp.error !== undefined && resp.output === undefined;
+    const content: Array<TextPart | ImagePart> = [
+      ...decodeResponseContent(resp),
+      ...decodeFunctionResponseParts(
+        fr.parts,
+        `${path}.functionResponse.parts`,
+        logger,
+      ),
+    ];
     return {
       type: "toolResult",
       callId: typeof fr.id === "string" ? fr.id : "",
       name: fr.name,
-      content: decodeResponseContent(resp),
+      content,
       isError,
     };
   }

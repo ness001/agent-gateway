@@ -157,6 +157,50 @@ function decodeDocumentBlock(
   return describedPart(fields, "anthropic", logger);
 }
 
+/** Deferred-tool reference inside tool_result: passed to the model as text. */
+function decodeToolReferenceBlock(
+  b: Rec,
+  path: string,
+  logger?: CoreLogger,
+): TextPart {
+  return describedPart(
+    {
+      type: "tool_reference",
+      tool_name: needStr(b.tool_name, `${path}.tool_name`),
+    },
+    "anthropic",
+    logger,
+  );
+}
+
+/** Client search_result block: passed to the model as text. */
+function decodeSearchResultBlock(
+  b: Rec,
+  path: string,
+  logger?: CoreLogger,
+): TextPart {
+  const source = needStr(b.source, `${path}.source`);
+  const title = needStr(b.title, `${path}.title`);
+  const texts = needArr(b.content, `${path}.content`).map((raw, i) => {
+    const p = `${path}.content[${i}]`;
+    const item = needRec(raw, p);
+    if (item.type !== "text") {
+      throw bad('expected a "text" block', `${p}.type`);
+    }
+    return needStr(item.text, `${p}.text`);
+  });
+  return describedPart(
+    {
+      type: "search_result",
+      source,
+      title,
+      content: texts.join("\n"),
+    },
+    "anthropic",
+    logger,
+  );
+}
+
 function decodeToolResultContent(
   v: unknown,
   path: string,
@@ -178,6 +222,10 @@ function decodeToolResultContent(
       out.push(decodeImageBlock(b, p, logger));
     } else if (b.type === "document") {
       out.push(decodeDocumentBlock(b, p, logger));
+    } else if (b.type === "tool_reference") {
+      out.push(decodeToolReferenceBlock(b, p, logger));
+    } else if (b.type === "search_result") {
+      out.push(decodeSearchResultBlock(b, p, logger));
     } else {
       throw unsupported(
         `content block type ${JSON.stringify(b.type)} is not supported inside tool_result`,
@@ -202,6 +250,17 @@ function decodeBlock(
       return decodeImageBlock(b, path, logger);
     case "document":
       return decodeDocumentBlock(b, path, logger);
+    case "search_result":
+      return decodeSearchResultBlock(b, path, logger);
+    case "container_upload":
+      return describedPart(
+        {
+          type: "container_upload",
+          file_id: needStr(b.file_id, `${path}.file_id`),
+        },
+        "anthropic",
+        logger,
+      );
     case "tool_use": {
       if (role !== "assistant") {
         throw bad("tool_use blocks are only valid in assistant messages", path);
@@ -245,8 +304,12 @@ function decodeBlock(
     case "server_tool_use":
     case "web_search_tool_result":
     case "web_fetch_tool_result":
-      // Earlier hosted search history: the model already saw the answer text
-      // that followed, so the blocks are dropped.
+    case "tool_search_tool_result":
+    case "code_execution_tool_result":
+    case "bash_code_execution_tool_result":
+    case "text_editor_code_execution_tool_result":
+      // Earlier hosted server-tool history: the model already saw the answer
+      // text that followed, so the blocks are dropped.
       return undefined;
     default:
       throw unsupported(

@@ -262,6 +262,50 @@ suite("protocol/openai/chat decode", () => {
     });
   });
 
+  test("tool messages accept multimodal image_url and file parts", () => {
+    const png = Buffer.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0,
+    ]).toString("base64");
+    const r = decodeChatRequest({
+      ...base,
+      messages: [
+        { role: "user", content: "screenshot?" },
+        {
+          role: "assistant",
+          content: null,
+          tool_calls: [
+            {
+              id: "call_img",
+              type: "function",
+              function: { name: "screenshot", arguments: "{}" },
+            },
+          ],
+        },
+        {
+          role: "tool",
+          tool_call_id: "call_img",
+          content: [
+            { type: "text", text: "captured" },
+            {
+              type: "image_url",
+              image_url: { url: `data:image/png;base64,${png}` },
+            },
+            { type: "file", file: { filename: "report.pdf", file_id: "f1" } },
+          ],
+        },
+      ],
+    });
+    const res = r.turns[2].parts[0];
+    assert.ok(res.type === "toolResult");
+    assert.strictEqual(res.content.length, 3);
+    assert.deepStrictEqual(res.content[0], { type: "text", text: "captured" });
+    assert.strictEqual(res.content[1].type, "image");
+    assert.deepStrictEqual(res.content[2], {
+      type: "text",
+      text: '{"type":"file","file_id":"f1","filename":"report.pdf"}',
+    });
+  });
+
   test("tools and tool_choice table", () => {
     const tools = [
       {

@@ -289,18 +289,18 @@ function decodeMessages(
           ...assistantToolCalls(m.tool_calls, `${p}.tool_calls`),
         ]);
         return;
-      case "tool":
+      case "tool": {
+        const parts = richContent(m.content, `${p}.content`, true, logger);
         pushTurn(turns, "user", [
           {
             type: "toolResult",
             callId: expectString(m.tool_call_id, `${p}.tool_call_id`),
-            content: [
-              { type: "text", text: textOnly(m.content, `${p}.content`) },
-            ],
+            content: parts.length > 0 ? parts : [{ type: "text", text: "" }],
             isError: false,
           },
         ]);
         return;
+      }
       case "function":
         throw new GatewayError(
           "unsupported",
@@ -460,7 +460,8 @@ export function decodeChatRequest(
     req.openAiCache = { prompt_cache_key: body.prompt_cache_key };
   }
   if (typeof body.prompt_cache_retention === "string") {
-    (req.openAiCache ??= {}).prompt_cache_retention = body.prompt_cache_retention;
+    (req.openAiCache ??= {}).prompt_cache_retention =
+      body.prompt_cache_retention;
   }
   return req;
 }
