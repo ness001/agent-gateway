@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.3](https://github.com/ness001/agent-gateway/compare/v0.24.2...v0.24.3) (2026-12-29)
+
+
+### Bug Fixes
+
+* support tool_reference, search_result, and multimodal tool results ([#91](https://github.com/ness001/agent-gateway/issues/91)) ([7cf33af](https://github.com/ness001/agent-gateway/commit/7cf33af7a272822efbb9b0074d0d075874028e36))
+
 ## [0.24.2](https://github.com/ness001/agent-gateway/compare/v0.24.1...v0.24.2) (2026-12-22)
 
 
