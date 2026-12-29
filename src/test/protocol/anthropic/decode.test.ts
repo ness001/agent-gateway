@@ -292,6 +292,204 @@ suite("protocol/anthropic decode", () => {
     assert.strictEqual(t1.content[1].type, "image");
   });
 
+  test("tool_reference blocks inside tool_result become text", () => {
+    const r = decodeMessagesRequest(
+      base({
+        messages: [
+          {
+            role: "assistant",
+            content: [
+              {
+                type: "tool_use",
+                id: "toolu_search",
+                name: "ToolSearch",
+                input: { query: "select:WebFetch" },
+              },
+            ],
+          },
+          {
+            role: "user",
+            content: [
+              {
+                type: "tool_result",
+                tool_use_id: "toolu_search",
+                content: [
+                  {
+                    type: "tool_reference",
+                    tool_name: "WebFetch",
+                    cache_control: { type: "ephemeral" },
+                  },
+                  { type: "tool_reference", tool_name: "NotebookEdit" },
+                  { type: "text", text: "Loaded 2 tools" },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    const res = r.turns[1].parts[0];
+    assert.deepStrictEqual(res, {
+      type: "toolResult",
+      callId: "toolu_search",
+      isError: false,
+      content: [
+        {
+          type: "text",
+          text: '{"type":"tool_reference","tool_name":"WebFetch"}',
+        },
+        {
+          type: "text",
+          text: '{"type":"tool_reference","tool_name":"NotebookEdit"}',
+        },
+        { type: "text", text: "Loaded 2 tools" },
+      ],
+    });
+    throwsKind(
+      () =>
+        decodeMessagesRequest(
+          base({
+            messages: [
+              {
+                role: "user",
+                content: [
+                  {
+                    type: "tool_result",
+                    tool_use_id: "toolu_search",
+                    content: [{ type: "tool_reference" }],
+                  },
+                ],
+              },
+            ],
+          }),
+        ),
+      "invalid_request",
+      /messages\[0\]\.content\[0\]\.content\[0\]\.tool_name/,
+    );
+    throwsKind(
+      () =>
+        decodeMessagesRequest(
+          base({
+            messages: [
+              {
+                role: "user",
+                content: [
+                  {
+                    type: "tool_result",
+                    tool_use_id: "toolu_search",
+                    content: [{ type: "unknown_block" }],
+                  },
+                ],
+              },
+            ],
+          }),
+        ),
+      "unsupported",
+      /messages\[0\]\.content\[0\]\.content\[0\]\.type/,
+    );
+  });
+
+  test("search_result, container_upload, and server-tool replay blocks are accepted", () => {
+    const r = decodeMessagesRequest(
+      base({
+        messages: [
+          {
+            role: "user",
+            content: [
+              {
+                type: "search_result",
+                source: "https://example.com/doc",
+                title: "Doc",
+                content: [{ type: "text", text: "snippet" }],
+              },
+              { type: "container_upload", file_id: "file_123" },
+            ],
+          },
+          {
+            role: "assistant",
+            content: [
+              { type: "server_tool_use", id: "srv_1", name: "tool_search" },
+              { type: "tool_search_tool_result", tool_use_id: "srv_1" },
+              { type: "code_execution_tool_result", tool_use_id: "srv_2" },
+              { type: "bash_code_execution_tool_result", tool_use_id: "srv_3" },
+              {
+                type: "text_editor_code_execution_tool_result",
+                tool_use_id: "srv_4",
+              },
+              { type: "text", text: "done" },
+            ],
+          },
+          {
+            role: "user",
+            content: [
+              {
+                type: "tool_result",
+                tool_use_id: "toolu_1",
+                content: [
+                  {
+                    type: "search_result",
+                    source: "https://example.com/a",
+                    title: "A",
+                    content: [
+                      { type: "text", text: "line 1" },
+                      { type: "text", text: "line 2" },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    assert.deepStrictEqual(r.turns[0].parts, [
+      {
+        type: "text",
+        text: '{"type":"search_result","source":"https://example.com/doc","title":"Doc","content":"snippet"}',
+      },
+      {
+        type: "text",
+        text: '{"type":"container_upload","file_id":"file_123"}',
+      },
+    ]);
+    assert.deepStrictEqual(r.turns[1].parts, [{ type: "text", text: "done" }]);
+    assert.deepStrictEqual(r.turns[2].parts, [
+      {
+        type: "toolResult",
+        callId: "toolu_1",
+        isError: false,
+        content: [
+          {
+            type: "text",
+            text: '{"type":"search_result","source":"https://example.com/a","title":"A","content":"line 1\\nline 2"}',
+          },
+        ],
+      },
+    ]);
+    throwsKind(
+      () =>
+        decodeMessagesRequest(
+          base({
+            messages: [
+              {
+                role: "user",
+                content: [
+                  {
+                    type: "search_result",
+                    source: "https://example.com/a",
+                    title: "A",
+                    content: [{ type: "image" }],
+                  },
+                ],
+              },
+            ],
+          }),
+        ),
+      "invalid_request",
+      /messages\[0\]\.content\[0\]\.content\[0\]\.type/,
+    );
+  });
+
   test("tool_use in user turn and tool_result in assistant turn are rejected", () => {
     throwsKind(
       () =>

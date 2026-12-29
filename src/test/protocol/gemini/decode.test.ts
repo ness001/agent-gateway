@@ -221,6 +221,82 @@ suite("protocol/gemini/decode", () => {
     }
   });
 
+  test("functionResponse.parts forwards inlineData, fileData, and text", () => {
+    const r = decodeGeminiRequest(
+      {
+        contents: [
+          user("go"),
+          { role: "model", parts: [{ functionCall: { id: "c1", name: "f" } }] },
+          {
+            role: "user",
+            parts: [
+              {
+                functionResponse: {
+                  id: "c1",
+                  name: "f",
+                  response: { output: "ok" },
+                  parts: [
+                    { inlineData: { mimeType: "image/jpeg", data: PNG } },
+                    {
+                      fileData: {
+                        fileUri: "gs://bucket/a.pdf",
+                        mimeType: "application/pdf",
+                      },
+                    },
+                    { text: "caption" },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      },
+      ctx,
+    );
+    const res = r.turns[2].parts[0];
+    assert.ok(res.type === "toolResult");
+    if (res.type === "toolResult") {
+      assert.strictEqual(res.content.length, 4);
+      assert.deepStrictEqual(res.content[0], {
+        type: "text",
+        text: '{"output":"ok"}',
+      });
+      assert.strictEqual(res.content[1].type, "image");
+      if (res.content[1].type === "image") {
+        assert.strictEqual(res.content[1].mime, "image/png");
+      }
+      assert.deepStrictEqual(res.content[2], {
+        type: "text",
+        text: '{"type":"fileData","fileUri":"gs://bucket/a.pdf","mimeType":"application/pdf"}',
+      });
+      assert.deepStrictEqual(res.content[3], { type: "text", text: "caption" });
+    }
+    throwsKind(
+      () =>
+        decodeGeminiRequest(
+          {
+            contents: [
+              {
+                role: "user",
+                parts: [
+                  {
+                    functionResponse: {
+                      name: "f",
+                      response: {},
+                      parts: "not-an-array",
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+          ctx,
+        ),
+      "invalid_request",
+      /functionResponse\.parts/,
+    );
+  });
+
   test("tool modes AUTO/VALIDATED/NONE/ANY", () => {
     const tools = [{ functionDeclarations: [{ name: "a" }, { name: "b" }] }];
     const mode = (fcc: unknown) =>
